@@ -1,0 +1,64 @@
+GALAXY DETECTOR MAX - PROYECTO WEB
+====================================
+
+ESTRUCTURA DE ARCHIVOS
+-----------------------
+index.html        -> el contenido y textos de la página
+css/style.css      -> todos los colores, tamaños y estilos
+js/script.js        -> el comportamiento del formulario de contacto
+images/            -> todas las fotos que usa la página
+  - logo.jpg           (logo circular Galaxy Detector)
+  - hero.jpg            (foto principal, hombre buscando tesoro)
+  - river.jpg           (foto del detector en el río)
+  - panel.jpg           (foto del panel de control)
+  - product-full.jpg    (foto del equipo completo)
+  - infografia.jpg      (imagen de fondo del video)
+
+CÓMO AGREGAR O CAMBIAR UNA FOTO
+--------------------------------
+1. Copia tu nueva foto dentro de la carpeta "images".
+2. Abre "index.html" con cualquier editor de texto (Bloc de notas, Notepad++, VS Code, etc.).
+3. Busca la etiqueta <img src="images/NOMBRE.jpg" ...> que quieras cambiar
+   y reemplaza el nombre del archivo por el de tu nueva foto.
+4. Para AGREGAR una foto nueva (por ejemplo en la galería), copia un bloque
+   como este y pégalo donde quieras que aparezca:
+
+   <div class="g-card">
+     <img src="images/tu-foto-nueva.jpg" alt="Descripción de la foto">
+     <div class="g-caption">Texto que aparece sobre la foto</div>
+   </div>
+
+CÓMO CAMBIAR TEXTOS
+---------------------
+Todo el texto visible está directamente en "index.html", entre etiquetas
+como <h1>, <h2>, <p>. Puedes editarlo con cualquier editor de texto sin
+tocar el diseño.
+
+CÓMO CAMBIAR COLORES
+----------------------
+Al inicio de "css/style.css" hay un bloque ":root" con los colores
+principales (dorado, azul, rojo, negro). Cambiando esos valores hex
+cambia el color en toda la página automáticamente.
+
+CÓMO VER LOS CAMBIOS
+----------------------
+Simplemente abre "index.html" haciendo doble clic (se abre en tu
+navegador). No necesita instalación ni internet, excepto para cargar
+las tipografías (Google Fonts) y los enlaces a WhatsApp/YouTube/Facebook.
+
+CÓMO PUBLICARLA EN INTERNET
+------------------------------
+Puedes subir esta misma carpeta completa (index.html, css, js, images)
+a cualquier servicio de hosting gratuito como Netlify, GitHub Pages o
+Vercel, simplemente arrastrando la carpeta.
+
+DATOS DE CONTACTO CONFIGURADOS
+---------------------------------
+WhatsApp: 317 863 0954
+YouTube:  https://www.youtube.com/@galaxydetector4725
+Facebook: https://www.facebook.com/profile.php?id=100053283618829
+
+Nota: el formulario de contacto actualmente abre WhatsApp con los datos
+ya escritos. Si quieres que además llegue un correo automático a
+galaxydetector@gmail.com, cuéntame cómo prefieres configurarlo y lo
+agrego en una próxima versión.
