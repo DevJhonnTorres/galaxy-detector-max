@@ -8,6 +8,15 @@ export default async function handler(req, res) {
     return;
   }
 
+  // El `notification_url` de la preferencia tambien recibe notificaciones de tipo
+  // `merchant_order`. Ese id no es un id de pago: pasarlo a getPayment fallaria y
+  // provocaria 502 + reintentos infinitos de Mercado Pago.
+  const notificationType = req.body?.type || req.query?.topic;
+  if (notificationType && notificationType !== 'payment') {
+    res.status(200).json({ ignored: true, reason: 'not a payment notification' });
+    return;
+  }
+
   const paymentId = req.body?.data?.id || req.query?.['data.id'];
   if (!paymentId) {
     res.status(400).json({ error: 'MISSING_PAYMENT_ID' });
@@ -35,27 +44,63 @@ export default async function handler(req, res) {
     const snap = await tx.get(orderRef);
     if (!snap.exists) return null;
     const data = snap.data();
-    if (data.status === 'paid' || data.status === 'rejected') return null;
+
+    // Solo `paid` es terminal. Un pago rechazado puede reintentarse contra la misma
+    // preferencia y llegar despues como aprobado: si cortaramos en `rejected`, ese
+    // pedido nunca se marcaria como pagado.
+    if (data.status === 'paid') return null;
 
     if (payment.status === 'approved') {
-      for (const item of data.items) {
-        const productRef = db.collection('products').doc(item.productId);
-        const productSnap = await tx.get(productRef);
-        if (productSnap.exists) {
-          const currentStock = productSnap.data().stock ?? 0;
-          tx.update(productRef, { stock: Math.max(0, currentStock - item.qty) });
-        }
+      // Firestore prohibe leer despues de escribir dentro de una misma transaccion:
+      // TODAS las lecturas de productos van antes de cualquier update.
+      const items = data.items ?? [];
+      const productRefs = items.map((item) => db.collection('products').doc(item.productId));
+      const productSnaps = await Promise.all(productRefs.map((ref) => tx.get(ref)));
+
+      let stockShortfall = false;
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        const productSnap = productSnaps[i];
+        if (!productSnap.exists) continue;
+        const currentStock = productSnap.data().stock ?? 0;
+        const nextStock = currentStock - item.qty;
+        // El stock se valida al crear el pedido y se descuenta al confirmarlo, asi que
+        // dos compradores simultaneos de la ultima unidad pueden pagar ambos. No
+        // reservamos stock (fuera de alcance), pero dejamos la senal en el pedido.
+        if (nextStock < 0) stockShortfall = true;
+        tx.update(productRefs[i], { stock: Math.max(0, nextStock) });
       }
-      tx.update(orderRef, { status: 'paid', mpPaymentId: String(paymentId), updatedAt: FieldValue.serverTimestamp() });
+
+      const orderUpdate = {
+        status: 'paid',
+        mpPaymentId: String(paymentId),
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      if (stockShortfall) orderUpdate.stockShortfall = true;
+      tx.update(orderRef, orderUpdate);
+
       return { shouldEmail: true, orderSnapshot: data };
-    } else if (payment.status === 'rejected' || payment.status === 'cancelled') {
-      tx.update(orderRef, { status: payment.status, mpPaymentId: String(paymentId), updatedAt: FieldValue.serverTimestamp() });
+    }
+
+    if (payment.status === 'rejected' || payment.status === 'cancelled') {
+      tx.update(orderRef, {
+        status: payment.status,
+        mpPaymentId: String(paymentId),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
     return null;
   });
 
   if (result?.shouldEmail) {
-    await sendOrderPaidEmail({ orderId, ...result.orderSnapshot });
+    try {
+      await sendOrderPaidEmail({ orderId, ...result.orderSnapshot });
+    } catch (err) {
+      // El pago SI se proceso (la transaccion ya confirmo `paid`). Si respondieramos
+      // error, Mercado Pago reintentaria y la guardia de idempotencia saltaria el
+      // pedido, asi que el correo se perderia igual. Registramos y confirmamos.
+      console.error(`[mp-webhook] fallo el envio del correo del pedido ${orderId}:`, err);
+    }
   }
 
   res.status(200).json({ received: true });
