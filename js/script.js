@@ -1,6 +1,9 @@
+// Este script se carga en todas las paginas, pero el formulario solo existe en
+// contacto.html: sin esta guarda, el resto del sitio revienta con un error de JS.
 const form = document.getElementById('contactForm');
-  const msg = document.getElementById('formMsg');
+const msg = document.getElementById('formMsg');
 
+if (form && msg) {
   form.addEventListener('submit', function(e){
     e.preventDefault();
     const nombre = document.getElementById('f-nombre').value.trim();
@@ -30,3 +33,4 @@ const form = document.getElementById('contactForm');
     window.open('https://wa.me/573178630954?text=' + text, '_blank');
     form.reset();
   });
+}

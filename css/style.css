@@ -150,8 +150,11 @@
       linear-gradient(180deg, rgba(7,7,10,0.55) 0%, rgba(7,7,10,0.75) 55%, var(--black) 100%),
       url("../images/hero.jpg") center 18%/cover no-repeat;
   }
-  .hero-inner{max-width:1180px;margin:0 auto;padding:0 24px;position:relative;z-index:2;}
-  .hero-content{max-width:620px;}
+  /* El hero arranca pegado al borde izquierdo en vez de centrarse en una columna:
+     el titular gana presencia y deja de flotar en medio de la imagen. */
+  .hero-inner{width:100%;padding:0 24px;position:relative;z-index:2;}
+  @media(min-width:1100px){.hero-inner{padding-left:clamp(24px,5vw,80px);}}
+  .hero-content{max-width:720px;}
   .hero h1{
     font-size:clamp(2.3rem,5.4vw,3.9rem);
     margin:16px 0 20px;
@@ -410,4 +413,15 @@
   @media(max-width:600px){
     .hero{padding-top:110px;}
     .diff, .features, .gallery, .video-sec, .testi, .contact{padding-top:64px;padding-bottom:64px;}
+  }
+  /* ---------- PAGINAS INTERNAS ---------- */
+  /* El header es fijo: sin este respiro la primera seccion queda debajo de la barra. */
+  .subpage section:first-of-type{padding-top:132px;}
+  .subpage section:first-of-type h1{margin-top:6px;}
+
+  /* Con cada seccion en su propia URL, el visitante necesita ver donde esta parado. */
+  .navlinks a[aria-current="page"]{
+    color:var(--gold-1);
+    border-bottom:2px solid var(--gold-1);
+    padding-bottom:2px;
   }
