@@ -46,6 +46,34 @@ describe('renderOrderDetail', () => {
   });
 });
 
+describe('escapado de datos del cliente (XSS)', () => {
+  it('renderOrderRow escapa el nombre del cliente', () => {
+    const html = renderOrderRow({
+      id: 'order-1',
+      customer: { nombre: '<img src=x onerror=alert(1)>' },
+      status: 'paid',
+      total: 1000,
+    });
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('renderOrderDetail escapa cliente, envio y nombre de item', () => {
+    const html = renderOrderDetail({
+      id: 'order-1',
+      items: [{ name: '<script>alert(1)</script>', qty: 1, price: 1000 }],
+      customer: { nombre: '<b>Ana</b>', telefono: '"300"', correo: "ana@example.com'" },
+      shipping: { direccion: '<i>Calle 1</i>', ciudad: 'Ibague', departamento: 'Tolima', codigoPostal: '730001' },
+    });
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).not.toContain('<b>Ana</b>');
+    expect(html).not.toContain('<i>Calle 1</i>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('&lt;b&gt;Ana&lt;/b&gt;');
+    expect(html).toContain('&lt;i&gt;Calle 1&lt;/i&gt;');
+  });
+});
+
 describe('filterOrdersByStatus', () => {
   const orders = [
     { id: '1', status: 'paid' },

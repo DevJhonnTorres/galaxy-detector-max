@@ -1,13 +1,19 @@
 import { db } from './firebase-client.js';
 
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
 export function renderOrderRow(order) {
   return `
-    <tr data-id="${order.id}">
-      <td>${order.id}</td>
-      <td>${order.customer?.nombre ?? ''}</td>
-      <td>${order.status}</td>
+    <tr data-id="${escapeHtml(order.id)}">
+      <td>${escapeHtml(order.id)}</td>
+      <td>${escapeHtml(order.customer?.nombre ?? '')}</td>
+      <td>${escapeHtml(order.status)}</td>
       <td>$${order.total.toLocaleString('es-CO')}</td>
-      <td><button type="button" class="ver-detalle" data-id="${order.id}">Ver detalle</button></td>
+      <td><button type="button" class="ver-detalle" data-id="${escapeHtml(order.id)}">Ver detalle</button></td>
     </tr>
   `;
 }
@@ -18,12 +24,14 @@ export function renderOrdersTable(orders) {
 }
 
 export function renderOrderDetail(order) {
-  const itemsHtml = order.items.map((it) => `<li>${it.qty} x ${it.name} - $${it.price.toLocaleString('es-CO')}</li>`).join('');
+  const itemsHtml = order.items
+    .map((it) => `<li>${it.qty} x ${escapeHtml(it.name)} - $${it.price.toLocaleString('es-CO')}</li>`)
+    .join('');
   return `
-    <tr class="detalle-pedido" data-detalle-de="${order.id}">
+    <tr class="detalle-pedido" data-detalle-de="${escapeHtml(order.id)}">
       <td colspan="5">
-        <p><b>Cliente:</b> ${order.customer?.nombre ?? ''} - ${order.customer?.telefono ?? ''} - ${order.customer?.correo ?? ''}</p>
-        <p><b>Envio:</b> ${order.shipping?.direccion ?? ''}, ${order.shipping?.ciudad ?? ''}, ${order.shipping?.departamento ?? ''} (${order.shipping?.codigoPostal ?? 'sin codigo postal'})</p>
+        <p><b>Cliente:</b> ${escapeHtml(order.customer?.nombre ?? '')} - ${escapeHtml(order.customer?.telefono ?? '')} - ${escapeHtml(order.customer?.correo ?? '')}</p>
+        <p><b>Envio:</b> ${escapeHtml(order.shipping?.direccion ?? '')}, ${escapeHtml(order.shipping?.ciudad ?? '')}, ${escapeHtml(order.shipping?.departamento ?? '')} (${escapeHtml(order.shipping?.codigoPostal ?? 'sin codigo postal')})</p>
         <ul>${itemsHtml}</ul>
       </td>
     </tr>
