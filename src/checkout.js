@@ -48,7 +48,13 @@ export function mountCheckoutPage(form, storage) {
     });
 
     if (!response.ok) {
-      msg.textContent = 'No pudimos procesar tu pedido. Intenta de nuevo.';
+      // Mostrar el motivo real: un carrito invalido, una falla de configuracion y una
+      // caida de la pasarela se ven identicos con un mensaje generico.
+      const detalle = await response.json().catch(() => ({}));
+      msg.textContent = detalle.message
+        ? `No pudimos procesar tu pedido: ${detalle.message}`
+        : `No pudimos procesar tu pedido (${detalle.error || response.status}). Intenta de nuevo.`;
+      console.error('[checkout] error al crear el pedido:', response.status, detalle);
       return;
     }
 

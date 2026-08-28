@@ -38,7 +38,16 @@ export default async function handler(req, res) {
     return;
   }
 
-  const supabase = getSupabaseAdmin();
+  // Sin este try, una variable de entorno ausente tumba la funcion entera y Vercel
+  // responde un 500 opaco: el cliente ve "intenta de nuevo" y no hay pista de la causa.
+  let supabase;
+  try {
+    supabase = getSupabaseAdmin();
+  } catch (err) {
+    console.error('[create-order] configuracion incompleta:', err);
+    res.status(503).json({ error: 'CONFIG_MISSING', message: err.message });
+    return;
+  }
 
   // Los precios SIEMPRE salen de la base, nunca del cuerpo de la peticion.
   const productIds = [...new Set(items.map((item) => item.productId))];
