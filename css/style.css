@@ -610,3 +610,28 @@
     color:var(--paper);margin-bottom:20px;
   }
   .docs-cta .hero-ctas{justify-content:center;margin-bottom:0;}
+
+  /* ---------- COMPARATIVA ---------- */
+  .doc-compare{display:grid;grid-template-columns:1fr;gap:20px;margin-bottom:28px;}
+  @media(min-width:880px){.doc-compare{grid-template-columns:1fr 1fr;}}
+  .doc-col{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:28px 26px;
+  }
+  /* La columna propia se destaca sin gritar: un borde dorado y un fondo apenas calido. */
+  .doc-col.highlight{
+    border-color:rgba(255,209,102,0.32);
+    background:linear-gradient(180deg, rgba(255,209,102,0.05), var(--panel));
+  }
+  .doc-col h4{margin-bottom:18px;font-size:1.1rem;}
+  .doc-col.highlight h4{color:var(--gold-1);}
+  .doc-x, .doc-check{display:grid;gap:12px;}
+  .doc-x li, .doc-check li{
+    position:relative;padding-left:28px;color:var(--paper-dim);
+    font-size:0.94rem;line-height:1.6;
+  }
+  .doc-x li::before, .doc-check li::before{
+    position:absolute;left:0;top:0;font-weight:700;font-size:1rem;
+  }
+  .doc-x li::before{content:"×";color:var(--red);}
+  .doc-check li::before{content:"✓";color:var(--gold-1);}
