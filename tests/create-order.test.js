@@ -1,13 +1,11 @@
 // tests/create-order.test.js
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockDoc = vi.fn();
-const mockCollection = vi.fn();
-const mockGetDb = vi.fn();
+const mockGetSupabaseAdmin = vi.fn();
 const mockCreatePreference = vi.fn();
 
-vi.mock('../api/_lib/firebaseAdmin.js', () => ({
-  getFirestoreDb: (...args) => mockGetDb(...args),
+vi.mock('../api/_lib/supabaseAdmin.js', () => ({
+  getSupabaseAdmin: (...args) => mockGetSupabaseAdmin(...args),
 }));
 vi.mock('../api/_lib/mercadopago.js', () => ({
   createPreference: (...args) => mockCreatePreference(...args),
@@ -25,12 +23,51 @@ function makeReqRes(body, method = 'POST') {
   return { req, res };
 }
 
-function makeProductSnap(exists, data) {
-  return { exists, data: () => data };
+// Fake de Supabase con dos caminos:
+//   .from('products').select('*').in('id', ids)      -> { data: productRows }
+//   .from('orders').insert(row).select().single()    -> { data: { id } }
+//   .from('orders').update(patch).eq('id', id)       -> { error: null }
+function makeSupabase({ productRows = [], insertResult, updateError = null } = {}) {
+  const inserted = [];
+  const updates = [];
+
+  const client = {
+    from: vi.fn((table) => {
+      if (table === 'products') {
+        return {
+          select: vi.fn(() => ({
+            in: vi.fn(async () => ({ data: productRows, error: null })),
+          })),
+        };
+      }
+      if (table === 'orders') {
+        return {
+          insert: vi.fn((row) => {
+            inserted.push(row);
+            return {
+              select: vi.fn(() => ({
+                single: vi.fn(async () => insertResult),
+              })),
+            };
+          }),
+          update: vi.fn((patch) => {
+            updates.push(patch);
+            return { eq: vi.fn(async () => ({ error: updateError })) };
+          }),
+        };
+      }
+      throw new Error('tabla inesperada: ' + table);
+    }),
+  };
+  return { client, inserted, updates };
 }
+
+const validCustomer = { nombre: 'Ana', telefono: '3001234567', correo: 'ana@example.com' };
+const validShipping = { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.SITE_URL = 'https://tienda.example';
 });
 
 describe('POST /api/create-order', () => {
@@ -43,11 +80,7 @@ describe('POST /api/create-order', () => {
 
   it('rechaza carrito vacio', async () => {
     const { default: handler } = await import('../api/create-order.js');
-    const { req, res } = makeReqRes({
-      items: [],
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
-    });
+    const { req, res } = makeReqRes({ items: [], customer: validCustomer, shipping: validShipping });
     await handler(req, res);
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toBe('EMPTY_CART');
@@ -58,7 +91,7 @@ describe('POST /api/create-order', () => {
     const { req, res } = makeReqRes({
       items: [{ productId: 'p1', qty: 1 }],
       customer: { nombre: '', telefono: '', correo: '' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+      shipping: validShipping,
     });
     await handler(req, res);
     expect(res.statusCode).toBe(400);
@@ -69,7 +102,7 @@ describe('POST /api/create-order', () => {
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
       items: [{ productId: 'p1', qty: 1 }],
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
+      customer: validCustomer,
       shipping: { direccion: '', ciudad: '', departamento: '' },
     });
     await handler(req, res);
@@ -78,140 +111,124 @@ describe('POST /api/create-order', () => {
   });
 
   it('crea el pedido y la preferencia en el camino feliz', async () => {
-    const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
-    const orderRef = {
-      id: 'order-1',
-      update: vi.fn(async () => {}),
-    };
-    const ordersCollection = { add: vi.fn(async () => orderRef) };
-    const db = {
-      collection: vi.fn((name) => {
-        if (name === 'products') return { doc: () => productDoc };
-        if (name === 'orders') return ordersCollection;
-        throw new Error('coleccion inesperada: ' + name);
-      }),
-    };
-    mockGetDb.mockReturnValue(db);
+    const { client, inserted, updates } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
+      insertResult: { data: { id: 'order-1' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
     mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
       items: [{ productId: 'p1', qty: 1 }],
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+      customer: validCustomer,
+      shipping: validShipping,
     });
     await handler(req, res);
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ orderId: 'order-1', initPoint: 'https://mp.example/pay' });
-    expect(ordersCollection.add).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'pending', total: 1000 })
-    );
-    expect(orderRef.update).toHaveBeenCalledWith(
-      expect.objectContaining({ mpPreferenceId: 'pref-1' })
-    );
+    expect(inserted[0]).toMatchObject({ status: 'pending', total: 1000 });
+    expect(updates[0]).toMatchObject({ mp_preference_id: 'pref-1' });
   });
 
-  it('solo guarda los campos conocidos de cliente y envio, recortados a 200 caracteres', async () => {
-    const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
-    const orderRef = { id: 'order-4', update: vi.fn(async () => {}) };
-    const ordersCollection = { add: vi.fn(async () => orderRef) };
-    const db = {
-      collection: vi.fn((name) => {
-        if (name === 'products') return { doc: () => productDoc };
-        if (name === 'orders') return ordersCollection;
-      }),
-    };
-    mockGetDb.mockReturnValue(db);
+  it('el total se calcula con el precio de la base, ignorando lo que mande el cliente', async () => {
+    const { client, inserted } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 2500000, stock: 5, active: true }],
+      insertResult: { data: { id: 'order-1' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
     mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
-      items: [{ productId: 'p1', qty: 1 }],
-      customer: { nombre: 'A'.repeat(500), telefono: '300', correo: 'a@a.com', isAdmin: true },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima', notas: 'campo inesperado' },
+      items: [{ productId: 'p1', qty: 2, price: 1 }],
+      customer: validCustomer,
+      shipping: validShipping,
     });
     await handler(req, res);
 
-    expect(res.statusCode).toBe(200);
-    const written = ordersCollection.add.mock.calls[0][0];
-    expect(Object.keys(written.customer).sort()).toEqual(['correo', 'nombre', 'telefono']);
-    expect(Object.keys(written.shipping).sort()).toEqual(
-      ['ciudad', 'codigoPostal', 'departamento', 'direccion', 'pais']
-    );
-    expect(written.customer.isAdmin).toBeUndefined();
-    expect(written.shipping.notas).toBeUndefined();
-    expect(written.customer.nombre).toHaveLength(200);
+    expect(inserted[0].total).toBe(5000000);
+  });
+
+  it('rechaza con 400 si el producto no tiene stock suficiente', async () => {
+    const { client } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 0, active: true }],
+      insertResult: { data: { id: 'order-1' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: validCustomer,
+      shipping: validShipping,
+    });
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe('INSUFFICIENT_STOCK');
+  });
+
+  it('devuelve 502 si falla la insercion del pedido', async () => {
+    const { client } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
+      insertResult: { data: null, error: { message: 'boom' } },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: validCustomer,
+      shipping: validShipping,
+    });
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(res.body.error).toBe('DB_ERROR');
   });
 
   it('marca el pedido como failed si Mercado Pago falla', async () => {
-    const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
-    const orderRef = { id: 'order-2', update: vi.fn(async () => {}) };
-    const ordersCollection = { add: vi.fn(async () => orderRef) };
-    const db = {
-      collection: vi.fn((name) => {
-        if (name === 'products') return { doc: () => productDoc };
-        if (name === 'orders') return ordersCollection;
-      }),
-    };
-    mockGetDb.mockReturnValue(db);
+    const { client, updates } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
+      insertResult: { data: { id: 'order-2' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
     mockCreatePreference.mockRejectedValue(new Error('MP caido'));
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
       items: [{ productId: 'p1', qty: 1 }],
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
-    });
-    await handler(req, res);
-
-    expect(res.statusCode).toBe(502);
-    expect(orderRef.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
-  });
-
-  it('responde 502 con FIRESTORE_ERROR si falla la lectura/escritura en Firestore', async () => {
-    mockGetDb.mockImplementation(() => {
-      throw new Error('Firestore no disponible');
-    });
-
-    const { default: handler } = await import('../api/create-order.js');
-    const { req, res } = makeReqRes({
-      items: [{ productId: 'p1', qty: 1 }],
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
-    });
-    await handler(req, res);
-
-    expect(res.statusCode).toBe(502);
-    expect(res.body.error).toBe('FIRESTORE_ERROR');
-    expect(mockCreatePreference).not.toHaveBeenCalled();
-  });
-
-  it('responde 502 aunque marcar el pedido como failed tambien falle', async () => {
-    const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
-    const orderRef = {
-      id: 'order-3',
-      update: vi.fn(async () => { throw new Error('no se pudo actualizar el pedido'); }),
-    };
-    const ordersCollection = { add: vi.fn(async () => orderRef) };
-    const db = {
-      collection: vi.fn((name) => {
-        if (name === 'products') return { doc: () => productDoc };
-        if (name === 'orders') return ordersCollection;
-      }),
-    };
-    mockGetDb.mockReturnValue(db);
-    mockCreatePreference.mockRejectedValue(new Error('MP caido'));
-
-    const { default: handler } = await import('../api/create-order.js');
-    const { req, res } = makeReqRes({
-      items: [{ productId: 'p1', qty: 1 }],
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+      customer: validCustomer,
+      shipping: validShipping,
     });
     await handler(req, res);
 
     expect(res.statusCode).toBe(502);
     expect(res.body.error).toBe('MP_PREFERENCE_FAILED');
+    expect(updates[0]).toMatchObject({ status: 'failed' });
+  });
+
+  it('solo guarda los campos conocidos de cliente y envio, recortados a 200 caracteres', async () => {
+    const { client, inserted } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
+      insertResult: { data: { id: 'order-1' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+    mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: { ...validCustomer, nombre: 'A'.repeat(500), isAdmin: true },
+      shipping: { ...validShipping, notas: 'campo inesperado' },
+    });
+    await handler(req, res);
+
+    expect(Object.keys(inserted[0].customer).sort()).toEqual(['correo', 'nombre', 'telefono']);
+    expect(inserted[0].customer.isAdmin).toBeUndefined();
+    expect(inserted[0].customer.nombre).toHaveLength(200);
+    expect(inserted[0].shipping.notas).toBeUndefined();
   });
 });

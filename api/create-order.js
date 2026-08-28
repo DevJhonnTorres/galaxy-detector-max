@@ -1,5 +1,5 @@
 import { buildOrderFromCart } from './_lib/orderPricing.js';
-import { getFirestoreDb } from './_lib/firebaseAdmin.js';
+import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 import { createPreference } from './_lib/mercadopago.js';
 
 const MAX_FIELD_LENGTH = 200;
@@ -38,38 +38,43 @@ export default async function handler(req, res) {
     return;
   }
 
-  let priced;
-  let orderRef;
+  const supabase = getSupabaseAdmin();
 
-  try {
-    const db = getFirestoreDb();
+  // Los precios SIEMPRE salen de la base, nunca del cuerpo de la peticion.
+  const productIds = [...new Set(items.map((item) => item.productId))];
+  const { data: productRows, error: productsError } = await supabase
+    .from('products')
+    .select('*')
+    .in('id', productIds);
 
-    const productsById = {};
-    for (const item of items) {
-      const snap = await db.collection('products').doc(item.productId).get();
-      if (snap.exists) productsById[item.productId] = snap.data();
-    }
+  if (productsError) {
+    res.status(502).json({ error: 'DB_ERROR' });
+    return;
+  }
 
-    priced = buildOrderFromCart(items, productsById);
-    if (!priced.ok) {
-      res.status(400).json({ error: priced.error, message: priced.message });
-      return;
-    }
+  const productsById = {};
+  for (const row of productRows ?? []) productsById[row.id] = row;
 
-    const now = new Date();
-    orderRef = await db.collection('orders').add({
+  const priced = buildOrderFromCart(items, productsById);
+  if (!priced.ok) {
+    res.status(400).json({ error: priced.error, message: priced.message });
+    return;
+  }
+
+  const { data: order, error: insertError } = await supabase
+    .from('orders')
+    .insert({
       items: priced.items,
       customer: pickFields(customer, CUSTOMER_FIELDS),
       shipping: pickFields(shipping, SHIPPING_FIELDS),
       total: priced.total,
       status: 'pending',
-      mpPreferenceId: null,
-      mpPaymentId: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-  } catch (err) {
-    res.status(502).json({ error: 'FIRESTORE_ERROR' });
+    })
+    .select()
+    .single();
+
+  if (insertError || !order) {
+    res.status(502).json({ error: 'DB_ERROR' });
     return;
   }
 
@@ -78,26 +83,34 @@ export default async function handler(req, res) {
   let preference;
   try {
     preference = await createPreference({
-      orderId: orderRef.id,
+      orderId: order.id,
       items: priced.items,
       backUrls: {
-        success: `${siteUrl}/tienda/gracias.html?id=${orderRef.id}`,
-        failure: `${siteUrl}/tienda/pago-fallido.html?id=${orderRef.id}`,
-        pending: `${siteUrl}/tienda/gracias.html?id=${orderRef.id}`,
+        success: `${siteUrl}/tienda/gracias.html?id=${order.id}`,
+        failure: `${siteUrl}/tienda/pago-fallido.html?id=${order.id}`,
+        pending: `${siteUrl}/tienda/gracias.html?id=${order.id}`,
       },
       notificationUrl: `${siteUrl}/api/mp-webhook`,
     });
   } catch (err) {
+    // Best effort: si tampoco se puede marcar como fallido, igual hay que
+    // responder al cliente en vez de dejar la peticion colgada.
     try {
-      await orderRef.update({ status: 'failed', updatedAt: new Date() });
+      await supabase
+        .from('orders')
+        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .eq('id', order.id);
     } catch (updateErr) {
-      // best effort: marking the order as failed also failed, but we still
-      // must respond to the client rather than leaving the request hanging.
+      // ignorado a proposito
     }
     res.status(502).json({ error: 'MP_PREFERENCE_FAILED' });
     return;
   }
 
-  await orderRef.update({ mpPreferenceId: preference.id, updatedAt: new Date() });
-  res.status(200).json({ orderId: orderRef.id, initPoint: preference.initPoint });
+  await supabase
+    .from('orders')
+    .update({ mp_preference_id: preference.id, updated_at: new Date().toISOString() })
+    .eq('id', order.id);
+
+  res.status(200).json({ orderId: order.id, initPoint: preference.initPoint });
 }
