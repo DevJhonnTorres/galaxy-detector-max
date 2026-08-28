@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gracias por tu compra | Galaxy Detector Max</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<section class="wrap" style="padding:60px 24px;max-width:640px;">
+  <div id="resumen">Cargando tu pedido...</div>
+  <a class="btn btn-outline" href="index.html">Volver a la tienda</a>
+</section>
+<script type="module">
+  import { mountOrderConfirmation } from '../src/orderConfirmation.js';
+  mountOrderConfirmation(document.getElementById('resumen'));
+</script>
+</body>
+</html>
