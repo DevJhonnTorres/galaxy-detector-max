@@ -5,7 +5,7 @@ export function renderProductCard(product) {
       <img src="${image}" alt="${product.name}" style="width:100%;border-radius:8px;margin-bottom:12px;">
       <h3>${product.name}</h3>
       <p>${product.description ?? ''}</p>
-      <p class="precio" style="font-weight:700;font-size:20px;">$${product.price.toLocaleString('es-CO')} COP</p>
+      <p class="precio" style="font-weight:700;font-size:20px;">$${(Number(product.price) || 0).toLocaleString('es-CO')} COP</p>
       <button type="button" class="btn btn-gold agregar-carrito" data-id="${product.id}">Agregar al carrito</button>
     </article>
   `;

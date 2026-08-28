@@ -38,6 +38,13 @@ describe('renderProductRow', () => {
     expect(html).toContain('GDM');
     expect(html).toContain('data-id="p1"');
     expect(html).toContain('Activo');
+    expect(html).toContain('1.000');
     expect(html).toContain('class="edit-product" data-id="p1"');
+  });
+
+  it('no revienta si el producto no tiene precio valido', () => {
+    expect(() => renderProductRow({ id: 'p1', name: 'GDM', stock: 5, active: true })).not.toThrow();
+    const html = renderProductRow({ id: 'p1', name: 'GDM', price: 'abc', stock: 5, active: true });
+    expect(html).toContain('$0');
   });
 });

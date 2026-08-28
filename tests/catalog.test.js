@@ -8,6 +8,11 @@ describe('renderProductCard', () => {
     expect(html).toContain('data-id="p1"');
     expect(html).toContain('2.500.000');
   });
+
+  it('no revienta si el producto no tiene precio valido', () => {
+    expect(() => renderProductCard({ id: 'p1', name: 'GDM', images: [] })).not.toThrow();
+    expect(renderProductCard({ id: 'p1', name: 'GDM', price: 'abc', images: [] })).toContain('$0');
+  });
 });
 
 describe('renderCatalog', () => {

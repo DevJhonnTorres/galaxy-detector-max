@@ -15,7 +15,7 @@ export function renderProductRow(product) {
   return `
     <tr data-id="${product.id}">
       <td>${product.name}</td>
-      <td>$${product.price.toLocaleString('es-CO')}</td>
+      <td>$${(Number(product.price) || 0).toLocaleString('es-CO')}</td>
       <td>${product.stock}</td>
       <td>${product.active ? 'Activo' : 'Inactivo'}</td>
       <td>
