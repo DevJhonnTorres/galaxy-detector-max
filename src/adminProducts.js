@@ -102,7 +102,10 @@ export async function mountProductsPage(container, form) {
       : await supabase.from('products').insert({ ...payload, active: true });
 
     if (error) {
-      msg.textContent = 'No se pudo guardar el producto. Intenta de nuevo.';
+      // Mostrar la causa real: sin esto, un fallo de permisos (RLS) y uno de red
+      // se ven identicos y no hay forma de diagnosticar desde la interfaz.
+      msg.textContent = `No se pudo guardar el producto: ${error.message}`;
+      console.error('[admin/productos] error al guardar:', error);
       return;
     }
 
