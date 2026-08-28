@@ -1,0 +1,65 @@
+import { db } from './firebase-client.js';
+
+export function renderOrderRow(order) {
+  return `
+    <tr data-id="${order.id}">
+      <td>${order.id}</td>
+      <td>${order.customer?.nombre ?? ''}</td>
+      <td>${order.status}</td>
+      <td>$${order.total.toLocaleString('es-CO')}</td>
+      <td><button type="button" class="ver-detalle" data-id="${order.id}">Ver detalle</button></td>
+    </tr>
+  `;
+}
+
+export function renderOrdersTable(orders) {
+  if (!orders.length) return '<tr><td colspan="5">No hay pedidos todavia.</td></tr>';
+  return orders.map(renderOrderRow).join('');
+}
+
+export function renderOrderDetail(order) {
+  const itemsHtml = order.items.map((it) => `<li>${it.qty} x ${it.name} - $${it.price.toLocaleString('es-CO')}</li>`).join('');
+  return `
+    <tr class="detalle-pedido" data-detalle-de="${order.id}">
+      <td colspan="5">
+        <p><b>Cliente:</b> ${order.customer?.nombre ?? ''} - ${order.customer?.telefono ?? ''} - ${order.customer?.correo ?? ''}</p>
+        <p><b>Envio:</b> ${order.shipping?.direccion ?? ''}, ${order.shipping?.ciudad ?? ''}, ${order.shipping?.departamento ?? ''} (${order.shipping?.codigoPostal ?? 'sin codigo postal'})</p>
+        <ul>${itemsHtml}</ul>
+      </td>
+    </tr>
+  `;
+}
+
+export function filterOrdersByStatus(orders, status) {
+  if (status === 'todos') return orders;
+  return orders.filter((o) => o.status === status);
+}
+
+export async function mountOrdersPage(container, filterSelect) {
+  const { collection, getDocs, orderBy, query } = await import(
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'
+  );
+  const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  const allOrders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  function repaint() {
+    const filtered = filterOrdersByStatus(allOrders, filterSelect.value);
+    container.innerHTML = renderOrdersTable(filtered);
+
+    container.querySelectorAll('.ver-detalle').forEach((button) => {
+      button.addEventListener('click', () => {
+        const existing = container.querySelector(`[data-detalle-de="${button.dataset.id}"]`);
+        if (existing) {
+          existing.remove();
+          return;
+        }
+        const order = allOrders.find((o) => o.id === button.dataset.id);
+        button.closest('tr').insertAdjacentHTML('afterend', renderOrderDetail(order));
+      });
+    });
+  }
+
+  filterSelect.addEventListener('change', repaint);
+  repaint();
+}
