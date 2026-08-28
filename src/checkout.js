@@ -1,4 +1,5 @@
 import { getCart } from './cart.js';
+import { payWithBase, waitForConfirmation } from './basePayClient.js';
 
 export function validateCheckoutForm(data) {
   const errors = {};
@@ -15,6 +16,8 @@ export function validateCheckoutForm(data) {
 export function mountCheckoutPage(form, storage) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    // Los dos botones envian el mismo formulario; el metodo lo decide cual se pulso.
+    const paymentMethod = event.submitter?.dataset.method === 'basepay' ? 'basepay' : 'mercadopago';
     const data = Object.fromEntries(new FormData(form).entries());
     const { ok, errors } = validateCheckoutForm(data);
 
@@ -44,6 +47,7 @@ export function mountCheckoutPage(form, storage) {
           codigoPostal: data.codigoPostal || '',
           pais: 'Colombia',
         },
+        paymentMethod,
       }),
     });
 
@@ -61,7 +65,44 @@ export function mountCheckoutPage(form, storage) {
     // El carrito NO se vacia aqui: si el pago se rechaza o el cliente abandona el
     // checkout, tiene que poder volver e intentar de nuevo. Se vacia en la pagina de
     // confirmacion, solo cuando el pedido quedo pagado (ver src/orderConfirmation.js).
-    const { initPoint } = await response.json();
-    window.location.href = initPoint;
+    const orden = await response.json();
+
+    if (paymentMethod === 'basepay') {
+      await pagarConBase(orden, msg);
+      return;
+    }
+
+    window.location.href = orden.initPoint;
   });
+}
+
+async function pagarConBase({ orderId, usdcAmount, recipient, testnet }, msg) {
+  let txId;
+  try {
+    msg.textContent = `Abriendo Base Pay por ${usdcAmount} USDC...`;
+    txId = await payWithBase({ amount: usdcAmount, to: recipient, testnet });
+  } catch (err) {
+    // Cancelar en la billetera es lo mas comun aqui, y no es un fallo del pedido.
+    msg.textContent = 'El pago con Base Pay no se completo. Puedes intentarlo de nuevo.';
+    console.error('[checkout] Base Pay:', err);
+    return;
+  }
+
+  msg.textContent = 'Confirmando el pago en la red Base...';
+  const result = await waitForConfirmation({ orderId, txId });
+
+  if (result.status === 'paid') {
+    window.location.href = `/tienda/gracias.html?id=${orderId}`;
+    return;
+  }
+  if (result.status === 'pending') {
+    // La transaccion sigue viva: la pagina de estado es la fuente de verdad.
+    window.location.href = `/tienda/gracias.html?id=${orderId}`;
+    return;
+  }
+
+  msg.textContent = result.message
+    ? `El pago no se pudo confirmar: ${result.message}`
+    : 'El pago no se pudo confirmar. Escribenos con el numero de tu pedido.';
+  console.error('[checkout] Base Pay sin confirmar:', result, 'pedido:', orderId);
 }

@@ -1,7 +1,10 @@
 import { buildOrderFromCart } from './_lib/orderPricing.js';
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 import { createPreference } from './_lib/mercadopago.js';
+import { copToUsdc } from './_lib/currency.js';
+import { getBasePayConfig } from './_lib/basePay.js';
 
+const PAYMENT_METHODS = ['mercadopago', 'basepay'];
 const MAX_FIELD_LENGTH = 200;
 const CUSTOMER_FIELDS = ['nombre', 'telefono', 'correo'];
 const SHIPPING_FIELDS = ['direccion', 'ciudad', 'departamento', 'codigoPostal', 'pais'];
@@ -23,8 +26,12 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { items, customer, shipping } = req.body || {};
+  const { items, customer, shipping, paymentMethod = 'mercadopago' } = req.body || {};
 
+  if (!PAYMENT_METHODS.includes(paymentMethod)) {
+    res.status(400).json({ error: 'INVALID_PAYMENT_METHOD', message: 'Metodo de pago no soportado' });
+    return;
+  }
   if (!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: 'EMPTY_CART', message: 'El carrito esta vacio' });
     return;
@@ -70,6 +77,24 @@ export default async function handler(req, res) {
     return;
   }
 
+  // La cotizacion en USDC se calcula aqui, con la tasa del servidor, y se guarda con el
+  // pedido: es el unico monto contra el que se validara el pago mas adelante.
+  let usdcAmount = null;
+  let basePayRecipient = null;
+  let basePayTestnet = null;
+  if (paymentMethod === 'basepay') {
+    try {
+      const config = getBasePayConfig();
+      basePayRecipient = config.recipient;
+      basePayTestnet = config.testnet;
+      usdcAmount = copToUsdc(priced.total);
+    } catch (err) {
+      console.error('[create-order] Base Pay mal configurado:', err);
+      res.status(503).json({ error: 'CONFIG_MISSING', message: err.message });
+      return;
+    }
+  }
+
   const { data: order, error: insertError } = await supabase
     .from('orders')
     .insert({
@@ -78,12 +103,26 @@ export default async function handler(req, res) {
       shipping: pickFields(shipping, SHIPPING_FIELDS),
       total: priced.total,
       status: 'pending',
+      payment_method: paymentMethod,
+      usdc_amount: usdcAmount,
     })
     .select()
     .single();
 
   if (insertError || !order) {
     res.status(502).json({ error: 'DB_ERROR' });
+    return;
+  }
+
+  // Base Pay no redirige a ninguna pasarela: el navegador firma la transferencia de
+  // USDC con estos datos y despues llama a /api/confirm-base-payment.
+  if (paymentMethod === 'basepay') {
+    res.status(200).json({
+      orderId: order.id,
+      usdcAmount,
+      recipient: basePayRecipient,
+      testnet: basePayTestnet,
+    });
     return;
   }
 

@@ -86,7 +86,7 @@ function createFakeSupabase(initialProducts) {
         store.orders.set(order.id, {
           ...order,
           status: params.p_status,
-          mp_payment_id: params.p_payment_id,
+          payment_id: params.p_payment_id,
         });
         return { data: { outcome: 'not_approved' }, error: null };
       }
@@ -102,7 +102,7 @@ function createFakeSupabase(initialProducts) {
         const product = store.products.get(item.productId);
         store.products.set(product.id, { ...product, stock: product.stock - item.qty });
       }
-      store.orders.set(order.id, { ...order, status: 'paid', mp_payment_id: params.p_payment_id });
+      store.orders.set(order.id, { ...order, status: 'paid', payment_id: params.p_payment_id });
 
       return { data: { outcome: 'paid', order }, error: null };
     },
