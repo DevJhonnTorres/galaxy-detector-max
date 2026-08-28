@@ -675,3 +675,12 @@
     }
     .js-anim .hero-content > *{opacity:1;animation:none;}
   }
+
+  /* Enlace de continuidad entre el resumen de la landing y la pagina completa. */
+  .docs-more{margin-top:26px;}
+  .docs-more a{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:1.02rem;
+    color:var(--gold-1);border-bottom:1px solid rgba(255,209,102,0.35);
+    padding-bottom:2px;transition:border-color .2s;
+  }
+  .docs-more a:hover{border-color:var(--gold-1);}
