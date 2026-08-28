@@ -27,6 +27,31 @@ describe('sendOrderPaidEmail', () => {
     );
   });
 
+  it('escapa los datos del cliente en el HTML del correo', async () => {
+    const { sendOrderPaidEmail } = await import('../api/_lib/resend.js');
+    await sendOrderPaidEmail({
+      orderId: 'order-1',
+      items: [{ name: '<script>alert(1)</script>', price: 1000, qty: 1 }],
+      customer: {
+        nombre: '<img src=x onerror=alert(1)>',
+        telefono: '"300"',
+        correo: "ana@example.com'",
+      },
+      shipping: { direccion: '<a href="http://phishing">Calle 1</a>', ciudad: 'Ibague', departamento: 'Tolima' },
+      total: 1000,
+    });
+
+    const { html } = mockSend.mock.calls[0][0];
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).not.toContain('<a href="http://phishing">');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).toContain('&lt;a href=&quot;http://phishing&quot;&gt;');
+    // Los campos numericos siguen formateandose, no escapandose.
+    expect(html).toContain('1.000');
+  });
+
   it('lanza error claro si falta RESEND_API_KEY', async () => {
     delete process.env.RESEND_API_KEY;
     const { sendOrderPaidEmail } = await import('../api/_lib/resend.js');

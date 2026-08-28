@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { escapeHtml } from './escapeHtml.js';
 
 function getClient() {
   const apiKey = process.env.RESEND_API_KEY;
@@ -15,8 +16,11 @@ export async function sendOrderPaidEmail(order) {
     throw new Error('NOTIFY_EMAIL_TO no esta configurado en las variables de entorno');
   }
 
+  // Los datos del cliente vienen del checkout publico y se renderizan como HTML en la
+  // bandeja del duenno: hay que escaparlos para evitar inyeccion (enlaces falsos,
+  // ocultar el total real, etc.).
   const itemsHtml = order.items
-    .map((it) => `<li>${it.qty} x ${it.name} - $${it.price.toLocaleString('es-CO')}</li>`)
+    .map((it) => `<li>${it.qty} x ${escapeHtml(it.name)} - $${it.price.toLocaleString('es-CO')}</li>`)
     .join('');
 
   await resend.emails.send({
@@ -25,8 +29,8 @@ export async function sendOrderPaidEmail(order) {
     subject: `Nuevo pedido pagado #${order.orderId}`,
     html: `
       <h2>Pedido #${order.orderId} pagado</h2>
-      <p><b>Cliente:</b> ${order.customer.nombre} - ${order.customer.telefono} - ${order.customer.correo}</p>
-      <p><b>Envio:</b> ${order.shipping.direccion}, ${order.shipping.ciudad}, ${order.shipping.departamento}</p>
+      <p><b>Cliente:</b> ${escapeHtml(order.customer.nombre)} - ${escapeHtml(order.customer.telefono)} - ${escapeHtml(order.customer.correo)}</p>
+      <p><b>Envio:</b> ${escapeHtml(order.shipping.direccion)}, ${escapeHtml(order.shipping.ciudad)}, ${escapeHtml(order.shipping.departamento)}</p>
       <ul>${itemsHtml}</ul>
       <p><b>Total:</b> $${order.total.toLocaleString('es-CO')} COP</p>
     `,
