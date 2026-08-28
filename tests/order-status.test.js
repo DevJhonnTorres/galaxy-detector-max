@@ -1,10 +1,9 @@
-// tests/order-status.test.js
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockGetDb = vi.fn();
+const mockGetSupabaseAdmin = vi.fn();
 
-vi.mock('../api/_lib/firebaseAdmin.js', () => ({
-  getFirestoreDb: (...args) => mockGetDb(...args),
+vi.mock('../api/_lib/supabaseAdmin.js', () => ({
+  getSupabaseAdmin: (...args) => mockGetSupabaseAdmin(...args),
 }));
 
 function makeReqRes(query, method = 'GET') {
@@ -19,44 +18,74 @@ function makeReqRes(query, method = 'GET') {
   return { req, res };
 }
 
+// Fake encadenable: .from().select().eq().maybeSingle()
+function makeSupabase(result) {
+  const maybeSingle = vi.fn(async () => result);
+  const eq = vi.fn(() => ({ maybeSingle }));
+  const select = vi.fn(() => ({ eq }));
+  const from = vi.fn(() => ({ select }));
+  return { client: { from }, from, select, eq, maybeSingle };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe('GET /api/order-status', () => {
+  it('rechaza metodos distintos de GET', async () => {
+    const { default: handler } = await import('../api/order-status.js');
+    const { req, res } = makeReqRes({}, 'POST');
+    await handler(req, res);
+    expect(res.statusCode).toBe(405);
+  });
+
   it('rechaza si falta el id', async () => {
     const { default: handler } = await import('../api/order-status.js');
     const { req, res } = makeReqRes({});
     await handler(req, res);
     expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe('MISSING_ID');
   });
 
   it('devuelve 404 si el pedido no existe', async () => {
-    const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false }) }) }) };
-    mockGetDb.mockReturnValue(db);
+    const { client } = makeSupabase({ data: null, error: null });
+    mockGetSupabaseAdmin.mockReturnValue(client);
     const { default: handler } = await import('../api/order-status.js');
     const { req, res } = makeReqRes({ id: 'no-existe' });
     await handler(req, res);
     expect(res.statusCode).toBe(404);
+    expect(res.body.error).toBe('NOT_FOUND');
   });
 
-  it('devuelve el resumen del pedido', async () => {
-    const data = {
-      status: 'paid',
-      items: [{ productId: 'p1', name: 'GDM', price: 1000, qty: 1 }],
-      total: 1000,
-      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
-    };
-    const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: true, data: () => data }) }) }) };
-    mockGetDb.mockReturnValue(db);
+  it('devuelve 502 si Supabase falla', async () => {
+    const { client } = makeSupabase({ data: null, error: { message: 'boom' } });
+    mockGetSupabaseAdmin.mockReturnValue(client);
     const { default: handler } = await import('../api/order-status.js');
     const { req, res } = makeReqRes({ id: 'order-1' });
     await handler(req, res);
+    expect(res.statusCode).toBe(502);
+  });
+
+  it('devuelve el resumen del pedido, exponiendo solo el nombre del cliente', async () => {
+    const row = {
+      id: 'order-1',
+      status: 'paid',
+      items: [{ productId: 'p1', name: 'GDM', price: 1000, qty: 1 }],
+      total: 1000,
+      customer: { nombre: 'Ana', telefono: '300', correo: 'ana@example.com' },
+    };
+    const { client, from } = makeSupabase({ data: row, error: null });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+    const { default: handler } = await import('../api/order-status.js');
+    const { req, res } = makeReqRes({ id: 'order-1' });
+    await handler(req, res);
+
+    expect(from).toHaveBeenCalledWith('orders');
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({
       orderId: 'order-1',
       status: 'paid',
-      items: data.items,
+      items: row.items,
       total: 1000,
       customer: { nombre: 'Ana' },
     });

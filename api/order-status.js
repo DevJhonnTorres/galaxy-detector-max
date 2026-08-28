@@ -1,4 +1,4 @@
-import { getFirestoreDb } from './_lib/firebaseAdmin.js';
+import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -12,16 +12,25 @@ export default async function handler(req, res) {
     return;
   }
 
-  const db = getFirestoreDb();
-  const snap = await db.collection('orders').doc(id).get();
-  if (!snap.exists) {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id, status, items, total, customer')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) {
+    res.status(502).json({ error: 'DB_ERROR' });
+    return;
+  }
+  if (!data) {
     res.status(404).json({ error: 'NOT_FOUND' });
     return;
   }
 
-  const data = snap.data();
+  // Solo el nombre: el resto de los datos del cliente no son publicos.
   res.status(200).json({
-    orderId: id,
+    orderId: data.id,
     status: data.status,
     items: data.items,
     total: data.total,
