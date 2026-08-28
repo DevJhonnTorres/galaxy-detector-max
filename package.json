@@ -1,0 +1,19 @@
+{
+  "name": "galaxy-detector-max",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "20.x" },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.3.1",
+    "mercadopago": "^2.0.15",
+    "resend": "^3.5.0"
+  },
+  "devDependencies": {
+    "vitest": "^2.0.5"
+  }
+}
