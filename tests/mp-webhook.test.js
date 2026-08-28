@@ -49,8 +49,8 @@ function makeFakeDb(orderData) {
           else productUpdates.push({ ref, data });
         }),
       };
-      await fn(tx);
-      return { updates, productUpdates };
+      const result = await fn(tx);
+      return result;
     }),
   };
   return { db, updates, productUpdates };
@@ -92,6 +92,59 @@ describe('POST /api/mp-webhook', () => {
     mockGetPayment.mockResolvedValue({ status: 'approved', external_reference: 'order-1' });
     const orderData = { status: 'paid', items: [], customer: {}, shipping: {}, total: 0 };
     const { db } = makeFakeDb(orderData);
+    mockGetDb.mockReturnValue(db);
+
+    const { default: handler } = await import('../api/mp-webhook.js');
+    const { req, res } = makeReqRes({ data: { id: 'pay-1' } });
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('no envia email duplicado cuando una invocacion perdedora del retry de la transaccion deja estado obsoleto', async () => {
+    // Simula contencion real de Firestore: runTransaction invoca el callback dos veces.
+    // La primera invocacion ve el pedido todavia 'pending' (pierde la carrera); la segunda
+    // (ganadora, reintentada) ve el pedido ya 'paid' por otra entrega concurrente del mismo
+    // webhook. Firestore solo resuelve runTransaction con el valor de retorno de la ULTIMA
+    // invocacion, sin importar que haya hecho la primera. Si la decision de enviar el email
+    // dependiera de variables externas mutadas dentro del callback (en vez del valor de
+    // retorno de runTransaction), este test detectaria un envio de email duplicado.
+    mockGetPayment.mockResolvedValue({ status: 'approved', external_reference: 'order-1' });
+
+    let invocation = 0;
+    const db = {
+      collection: vi.fn((name) => ({
+        doc: vi.fn((id) => ({ id, __collection: name })),
+      })),
+      runTransaction: vi.fn(async (fn) => {
+        let lastResult;
+        for (let i = 0; i < 2; i += 1) {
+          invocation += 1;
+          const seenStatus = invocation === 1 ? 'pending' : 'paid';
+          const tx = {
+            get: vi.fn(async (ref) => {
+              if (ref.__collection === 'orders') {
+                return {
+                  exists: true,
+                  data: () => ({
+                    status: seenStatus,
+                    items: [{ productId: 'p1', qty: 1, name: 'GDM', price: 1000 }],
+                    customer: {},
+                    shipping: {},
+                    total: 1000,
+                  }),
+                };
+              }
+              return { exists: true, data: () => ({ stock: 5 }) };
+            }),
+            update: vi.fn(),
+          };
+          lastResult = await fn(tx);
+        }
+        return lastResult;
+      }),
+    };
     mockGetDb.mockReturnValue(db);
 
     const { default: handler } = await import('../api/mp-webhook.js');

@@ -31,14 +31,11 @@ export default async function handler(req, res) {
   const db = getFirestoreDb();
   const orderRef = db.collection('orders').doc(orderId);
 
-  let shouldEmail = false;
-  let orderSnapshot = null;
-
-  await db.runTransaction(async (tx) => {
+  const result = await db.runTransaction(async (tx) => {
     const snap = await tx.get(orderRef);
-    if (!snap.exists) return;
+    if (!snap.exists) return null;
     const data = snap.data();
-    if (data.status === 'paid' || data.status === 'rejected') return;
+    if (data.status === 'paid' || data.status === 'rejected') return null;
 
     if (payment.status === 'approved') {
       for (const item of data.items) {
@@ -50,15 +47,15 @@ export default async function handler(req, res) {
         }
       }
       tx.update(orderRef, { status: 'paid', mpPaymentId: String(paymentId), updatedAt: FieldValue.serverTimestamp() });
-      shouldEmail = true;
-      orderSnapshot = data;
+      return { shouldEmail: true, orderSnapshot: data };
     } else if (payment.status === 'rejected' || payment.status === 'cancelled') {
       tx.update(orderRef, { status: payment.status, mpPaymentId: String(paymentId), updatedAt: FieldValue.serverTimestamp() });
     }
+    return null;
   });
 
-  if (shouldEmail && orderSnapshot) {
-    await sendOrderPaidEmail({ orderId, ...orderSnapshot });
+  if (result?.shouldEmail) {
+    await sendOrderPaidEmail({ orderId, ...result.orderSnapshot });
   }
 
   res.status(200).json({ received: true });
