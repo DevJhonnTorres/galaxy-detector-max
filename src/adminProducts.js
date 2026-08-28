@@ -42,9 +42,14 @@ export async function mountProductsPage(container, form) {
   }
 
   async function repaint() {
-    const snapshot = await getDocs(collection(db, 'products'));
-    products = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    container.innerHTML = products.map(renderProductRow).join('') || '<tr><td colspan="5">Sin productos aun.</td></tr>';
+    try {
+      const snapshot = await getDocs(collection(db, 'products'));
+      products = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      container.innerHTML = products.map(renderProductRow).join('') || '<tr><td colspan="5">Sin productos aun.</td></tr>';
+    } catch (err) {
+      container.innerHTML = '<tr><td colspan="5">Error al cargar productos.</td></tr>';
+      return;
+    }
 
     container.querySelectorAll('.toggle-active').forEach((button) => {
       button.addEventListener('click', async () => {
@@ -90,12 +95,17 @@ export async function mountProductsPage(container, form) {
       updatedAt: serverTimestamp(),
     };
 
-    if (data.productId) {
-      await updateDoc(doc(db, 'products', data.productId), payload);
-      msg.textContent = 'Producto actualizado.';
-    } else {
-      await addDoc(collection(db, 'products'), { ...payload, active: true, createdAt: serverTimestamp() });
-      msg.textContent = 'Producto creado.';
+    try {
+      if (data.productId) {
+        await updateDoc(doc(db, 'products', data.productId), payload);
+        msg.textContent = 'Producto actualizado.';
+      } else {
+        await addDoc(collection(db, 'products'), { ...payload, active: true, createdAt: serverTimestamp() });
+        msg.textContent = 'Producto creado.';
+      }
+    } catch (err) {
+      msg.textContent = 'No se pudo guardar el producto. Intenta de nuevo.';
+      return;
     }
 
     resetFormToCreateMode();
