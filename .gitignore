@@ -5,3 +5,5 @@ node_modules/
 .superpowers/
 
 .vercel
+receipts/
+review-receipts/
