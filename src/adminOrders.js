@@ -1,4 +1,4 @@
-import { db } from './firebase-client.js';
+import { supabase } from './supabase-client.js';
 import { escapeHtml } from './escapeHtml.js';
 
 export function renderOrderRow(order) {
@@ -26,7 +26,7 @@ export function renderOrderDetail(order) {
     <tr class="detalle-pedido" data-detalle-de="${escapeHtml(order.id)}">
       <td colspan="5">
         <p><b>Cliente:</b> ${escapeHtml(order.customer?.nombre ?? '')} - ${escapeHtml(order.customer?.telefono ?? '')} - ${escapeHtml(order.customer?.correo ?? '')}</p>
-        <p><b>Envio:</b> ${escapeHtml(order.shipping?.direccion ?? '')}, ${escapeHtml(order.shipping?.ciudad ?? '')}, ${escapeHtml(order.shipping?.departamento ?? '')} (${escapeHtml(order.shipping?.codigoPostal ?? 'sin codigo postal')})</p>
+        <p><b>Envio:</b> ${escapeHtml(order.shipping?.direccion ?? '')}, ${escapeHtml(order.shipping?.ciudad ?? '')}, ${escapeHtml(order.shipping?.departamento ?? '')} (${escapeHtml(order.shipping?.codigoPostal || 'sin codigo postal')})</p>
         <ul>${itemsHtml}</ul>
       </td>
     </tr>
@@ -39,12 +39,17 @@ export function filterOrdersByStatus(orders, status) {
 }
 
 export async function mountOrdersPage(container, filterSelect) {
-  const { collection, getDocs, orderBy, query } = await import(
-    'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'
-  );
-  const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-  const snapshot = await getDocs(q);
-  const allOrders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    container.innerHTML = '<tr><td colspan="5">Error al cargar pedidos.</td></tr>';
+    return;
+  }
+
+  const allOrders = data ?? [];
 
   function repaint() {
     const filtered = filterOrdersByStatus(allOrders, filterSelect.value);

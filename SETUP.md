@@ -1,26 +1,24 @@
 # Puesta en marcha — Galaxy Detector Max Ecommerce
 
-## 1. Firebase (base de datos y login admin)
-1. Ve a https://console.firebase.google.com/ y crea un proyecto nuevo (plan Spark, gratis).
-2. Activa **Firestore Database** (modo producción, región más cercana a Colombia).
-3. Activa **Authentication → Sign-in method → Correo electrónico/contraseña**.
-4. En **Authentication → Users**, agrega manualmente tu usuario admin (tu correo + una contraseña).
-5. En esa misma pantalla, copia el **UID** de tu usuario admin y pégalo en `firestore.rules`,
-   reemplazando el texto `REEMPLAZA_CON_TU_UID_DE_ADMIN`. Después vuelve a desplegar las reglas
-   con `firebase deploy --only firestore:rules` (ver paso 8). Sin esto, **nadie** podrá ver los
-   pedidos ni editar productos desde el panel admin.
-6. En **Authentication → Settings → User actions**, desactiva **"Enable create (sign-up)"**. Firebase
-   permite el registro público por defecto y la `apiKey` web no es secreta, así que cualquiera podría
-   crearse una cuenta. Es defensa en profundidad junto con el UID del paso anterior.
-7. En **Configuración del proyecto → General**, agrega una app web y pega el objeto de configuración
-   en `src/firebase-config.js`. Ese archivo **sí se versiona** (va al repo y al deploy): la config web
-   de Firebase no es secreta — la seguridad la dan las reglas de Firestore, no ocultar la `apiKey`.
-   Edítalo directamente con los valores de tu proyecto, igual que editas `index.html`.
-   (`src/firebase-config.example.js` queda solo como referencia del formato.)
-8. En **Configuración del proyecto → Cuentas de servicio**, genera una clave privada (JSON). Ese archivo
-   completo, en una sola línea, va en la variable de entorno `FIREBASE_SERVICE_ACCOUNT`.
-9. Instala Firebase CLI (`npm install -g firebase-tools`), inicia sesión (`firebase login`) y despliega
-   las reglas: `firebase deploy --only firestore:rules --project <tu-project-id>`.
+## 1. Supabase (base de datos y login admin)
+1. Entra a https://supabase.com y crea un proyecto nuevo (plan gratuito). Guarda la contrasena
+   de la base de datos que te pide al crearlo.
+2. Ve a **SQL Editor**, pega el contenido completo de `supabase/schema.sql` y ejecutalo. Eso crea
+   las tablas `products`, `orders` y `admins`, las politicas de seguridad (RLS) y la funcion
+   `confirm_order_payment`.
+3. Ve a **Authentication -> Users -> Add user** y crea tu usuario admin (correo + contrasena).
+   Copia el **User UID** que aparece en la lista.
+4. Vuelve al **SQL Editor** y registra ese UID como administrador:
+   ```sql
+   insert into admins (user_id) values ('PEGA-AQUI-TU-USER-UID');
+   ```
+5. Ve a **Authentication -> Providers -> Email** y desactiva **"Enable sign ups"**, para que nadie
+   mas pueda crear una cuenta.
+6. Ve a **Settings -> API** y copia:
+   - **Project URL** y **anon public key** -> pegalos en `src/supabase-config.js`. Estos valores
+     NO son secretos (la seguridad la dan las politicas RLS) y se versionan en el repo.
+   - **service_role key** -> va en la variable de entorno `SUPABASE_SERVICE_ROLE_KEY` de Vercel.
+     Esta SI es secreta: salta todas las politicas. Nunca la pongas en el repo.
 
 ## 2. Mercado Pago
 1. Crea una cuenta en https://www.mercadopago.com.co/developers.
@@ -38,7 +36,7 @@
 1. Instala Vercel CLI: `npm install -g vercel`.
 2. Desde esta carpeta: `vercel link` (o importa el repo desde el dashboard de Vercel).
 3. Carga las variables de entorno (Settings → Environment Variables, o `vercel env add`):
-   `FIREBASE_SERVICE_ACCOUNT`, `MP_ACCESS_TOKEN`, `RESEND_API_KEY`, `NOTIFY_EMAIL_TO`, `SITE_URL`.
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MP_ACCESS_TOKEN`, `RESEND_API_KEY`, `NOTIFY_EMAIL_TO`, `SITE_URL`.
 4. Para probar localmente: `vercel dev`.
 5. Para publicar: `vercel --prod`.
 

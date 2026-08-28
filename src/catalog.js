@@ -1,3 +1,5 @@
+import { supabase } from './supabase-client.js';
+
 export function renderProductCard(product) {
   const image = product.images?.[0] ?? '';
   return `
@@ -16,21 +18,27 @@ export function renderCatalog(products) {
   return products.map(renderProductCard).join('');
 }
 
-export async function mountCatalog(container, db, storage) {
-  const { collection, query, where, getDocs } = await import(
-    'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'
-  );
+export async function mountCatalog(container, storage) {
   const { addItem } = await import('./cart.js');
 
-  const q = query(collection(db, 'products'), where('active', '==', true));
-  const snapshot = await getDocs(q);
-  const products = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+  // La politica RLS ya filtra por `active = true`, pero se pide explicito para
+  // no depender de la politica y dejar la intencion visible en el codigo.
+  const { data: products, error } = await supabase
+    .from('products')
+    .select('*')
+    .eq('active', true);
 
-  container.innerHTML = renderCatalog(products);
+  if (error) {
+    container.innerHTML = '<p>No pudimos cargar los productos. Intenta de nuevo mas tarde.</p>';
+    return;
+  }
+
+  const list = products ?? [];
+  container.innerHTML = renderCatalog(list);
 
   container.querySelectorAll('.agregar-carrito').forEach((button) => {
     button.addEventListener('click', () => {
-      const product = products.find((p) => p.id === button.dataset.id);
+      const product = list.find((p) => p.id === button.dataset.id);
       if (product) {
         addItem(storage, { productId: product.id, name: product.name, price: product.price }, 1);
         button.textContent = 'Agregado ✓';

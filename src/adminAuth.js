@@ -1,4 +1,4 @@
-import { auth } from './firebase-client.js';
+import { supabase } from './supabase-client.js';
 
 export function decideRedirect(user, currentPath) {
   const isLoginPage = currentPath.endsWith('/login.html');
@@ -7,17 +7,16 @@ export function decideRedirect(user, currentPath) {
   return null;
 }
 
-export function guardAdminPage(onAuthenticated) {
-  return import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js').then(({ onAuthStateChanged }) => {
-    onAuthStateChanged(auth, (user) => {
-      const redirect = decideRedirect(user, window.location.pathname);
-      if (redirect) {
-        window.location.href = redirect;
-      } else if (user) {
-        onAuthenticated(user);
-      }
-    });
-  });
+export async function guardAdminPage(onAuthenticated) {
+  const { data } = await supabase.auth.getSession();
+  const user = data?.session?.user ?? null;
+
+  const redirect = decideRedirect(user, window.location.pathname);
+  if (redirect) {
+    window.location.href = redirect;
+    return;
+  }
+  if (user) onAuthenticated(user);
 }
 
 export function mountLoginPage(form) {
@@ -25,14 +24,16 @@ export function mountLoginPage(form) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form).entries());
     const msg = form.querySelector('.login-msg');
-    try {
-      const { signInWithEmailAndPassword } = await import(
-        'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'
-      );
-      await signInWithEmailAndPassword(auth, data.correo, data.password);
-      window.location.href = '/admin/productos.html';
-    } catch (err) {
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: data.correo,
+      password: data.password,
+    });
+
+    if (error) {
       msg.textContent = 'Correo o contraseña incorrectos.';
+      return;
     }
+    window.location.href = '/admin/productos.html';
   });
 }

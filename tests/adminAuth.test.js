@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../src/firebase-client.js', () => ({
-  auth: { mock: true },
+vi.mock('../src/supabase-client.js', () => ({
+  supabase: { auth: { getSession: vi.fn(), signInWithPassword: vi.fn() } },
 }));
 
 import { decideRedirect } from '../src/adminAuth.js';

@@ -1,4 +1,4 @@
-import { getFirestoreDb, FieldValue } from './_lib/firebaseAdmin.js';
+import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 import { getPayment } from './_lib/mercadopago.js';
 import { sendOrderPaidEmail } from './_lib/resend.js';
 
@@ -23,6 +23,7 @@ export default async function handler(req, res) {
     return;
   }
 
+  // Nunca se confia en el estado que trae el cuerpo del webhook: se consulta el pago real.
   let payment;
   try {
     payment = await getPayment(paymentId);
@@ -37,68 +38,29 @@ export default async function handler(req, res) {
     return;
   }
 
-  const db = getFirestoreDb();
-  const orderRef = db.collection('orders').doc(orderId);
-
-  const result = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(orderRef);
-    if (!snap.exists) return null;
-    const data = snap.data();
-
-    // Solo `paid` es terminal. Un pago rechazado puede reintentarse contra la misma
-    // preferencia y llegar despues como aprobado: si cortaramos en `rejected`, ese
-    // pedido nunca se marcaria como pagado.
-    if (data.status === 'paid') return null;
-
-    if (payment.status === 'approved') {
-      // Firestore prohibe leer despues de escribir dentro de una misma transaccion:
-      // TODAS las lecturas de productos van antes de cualquier update.
-      const items = data.items ?? [];
-      const productRefs = items.map((item) => db.collection('products').doc(item.productId));
-      const productSnaps = await Promise.all(productRefs.map((ref) => tx.get(ref)));
-
-      let stockShortfall = false;
-      for (let i = 0; i < items.length; i += 1) {
-        const item = items[i];
-        const productSnap = productSnaps[i];
-        if (!productSnap.exists) continue;
-        const currentStock = productSnap.data().stock ?? 0;
-        const nextStock = currentStock - item.qty;
-        // El stock se valida al crear el pedido y se descuenta al confirmarlo, asi que
-        // dos compradores simultaneos de la ultima unidad pueden pagar ambos. No
-        // reservamos stock (fuera de alcance), pero dejamos la senal en el pedido.
-        if (nextStock < 0) stockShortfall = true;
-        tx.update(productRefs[i], { stock: Math.max(0, nextStock) });
-      }
-
-      const orderUpdate = {
-        status: 'paid',
-        mpPaymentId: String(paymentId),
-        updatedAt: FieldValue.serverTimestamp(),
-      };
-      if (stockShortfall) orderUpdate.stockShortfall = true;
-      tx.update(orderRef, orderUpdate);
-
-      return { shouldEmail: true, orderSnapshot: data };
-    }
-
-    if (payment.status === 'rejected' || payment.status === 'cancelled') {
-      tx.update(orderRef, {
-        status: payment.status,
-        mpPaymentId: String(paymentId),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    }
-    return null;
+  // Toda la confirmacion (idempotencia, descuento de stock con guarda de sobreventa y
+  // cambio de estado) ocurre dentro de una unica transaccion de Postgres.
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.rpc('confirm_order_payment', {
+    p_order_id: orderId,
+    p_payment_id: String(paymentId),
+    p_status: payment.status,
   });
 
-  if (result?.shouldEmail) {
+  if (error) {
+    // Incluye el caso de stock insuficiente: la RPC lanza y revierte todo. Un 502
+    // hace que Mercado Pago reintente, que es el comportamiento deseado.
+    console.error(`[mp-webhook] fallo confirm_order_payment del pedido ${orderId}:`, error);
+    res.status(502).json({ error: 'DB_ERROR' });
+    return;
+  }
+
+  if (data?.outcome === 'paid') {
     try {
-      await sendOrderPaidEmail({ orderId, ...result.orderSnapshot });
+      await sendOrderPaidEmail({ orderId, ...data.order });
     } catch (err) {
-      // El pago SI se proceso (la transaccion ya confirmo `paid`). Si respondieramos
-      // error, Mercado Pago reintentaria y la guardia de idempotencia saltaria el
-      // pedido, asi que el correo se perderia igual. Registramos y confirmamos.
+      // El pago SI se confirmo. Si respondieramos error, Mercado Pago reintentaria y la
+      // RPC devolveria `already_paid`, asi que el correo se perderia igual.
       console.error(`[mp-webhook] fallo el envio del correo del pedido ${orderId}:`, err);
     }
   }

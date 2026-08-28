@@ -1,4 +1,4 @@
-import { db } from './firebase-client.js';
+import { supabase } from './supabase-client.js';
 
 export function validateProductForm(data) {
   const errors = {};
@@ -27,35 +27,37 @@ export function renderProductRow(product) {
 }
 
 export async function mountProductsPage(container, form) {
-  const { collection, addDoc, getDocs, doc, updateDoc, serverTimestamp } = await import(
-    'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'
-  );
-
   let products = [];
   const submitButton = form.querySelector('button[type="submit"]');
   const idInput = form.querySelector('input[name="productId"]');
 
   function resetFormToCreateMode() {
     form.reset();
-    idInput.value = '';
     submitButton.textContent = 'Agregar producto';
   }
 
   async function repaint() {
-    try {
-      const snapshot = await getDocs(collection(db, 'products'));
-      products = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      container.innerHTML = products.map(renderProductRow).join('') || '<tr><td colspan="5">Sin productos aun.</td></tr>';
-    } catch (err) {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
       container.innerHTML = '<tr><td colspan="5">Error al cargar productos.</td></tr>';
       return;
     }
 
+    products = data ?? [];
+    container.innerHTML = products.map(renderProductRow).join('') || '<tr><td colspan="5">Sin productos aun.</td></tr>';
+
     container.querySelectorAll('.toggle-active').forEach((button) => {
       button.addEventListener('click', async () => {
         const product = products.find((p) => p.id === button.dataset.id);
-        await updateDoc(doc(db, 'products', product.id), { active: !product.active, updatedAt: serverTimestamp() });
-        repaint();
+        const { error: toggleError } = await supabase
+          .from('products')
+          .update({ active: !product.active, updated_at: new Date().toISOString() })
+          .eq('id', product.id);
+        if (!toggleError) repaint();
       });
     });
 
@@ -92,22 +94,19 @@ export async function mountProductsPage(container, form) {
       price: Number(data.price),
       stock: Number(data.stock),
       images: data.imageUrl ? [data.imageUrl] : [],
-      updatedAt: serverTimestamp(),
+      updated_at: new Date().toISOString(),
     };
 
-    try {
-      if (data.productId) {
-        await updateDoc(doc(db, 'products', data.productId), payload);
-        msg.textContent = 'Producto actualizado.';
-      } else {
-        await addDoc(collection(db, 'products'), { ...payload, active: true, createdAt: serverTimestamp() });
-        msg.textContent = 'Producto creado.';
-      }
-    } catch (err) {
+    const { error } = data.productId
+      ? await supabase.from('products').update(payload).eq('id', data.productId)
+      : await supabase.from('products').insert({ ...payload, active: true });
+
+    if (error) {
       msg.textContent = 'No se pudo guardar el producto. Intenta de nuevo.';
       return;
     }
 
+    msg.textContent = data.productId ? 'Producto actualizado.' : 'Producto creado.';
     resetFormToCreateMode();
     repaint();
   });

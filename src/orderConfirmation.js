@@ -1,11 +1,12 @@
 import { clearCart } from './cart.js';
+import { escapeHtml } from './escapeHtml.js';
 
 export function renderOrderSummary(order) {
   if (!order) return '<p>No encontramos tu pedido.</p>';
-  const itemsHtml = order.items.map((it) => `<li>${it.qty} x ${it.name}</li>`).join('');
+  const itemsHtml = order.items.map((it) => `<li>${it.qty} x ${escapeHtml(it.name)}</li>`).join('');
   return `
-    <h2>Pedido de ${order.customer?.nombre ?? ''}</h2>
-    <p>Estado del pedido: <b>${order.status}</b></p>
+    <h2>Pedido de ${escapeHtml(order.customer?.nombre ?? '')}</h2>
+    <p>Estado del pedido: <b>${escapeHtml(order.status)}</b></p>
     <ul>${itemsHtml}</ul>
     <p>Total: $${order.total.toLocaleString('es-CO')} COP</p>
   `;

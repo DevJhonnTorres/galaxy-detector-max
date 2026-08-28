@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../src/firebase-client.js', () => ({
-  db: { mock: true },
+vi.mock('../src/supabase-client.js', () => ({
+  supabase: { from: vi.fn() },
 }));
 
 import { renderOrderRow, renderOrdersTable, renderOrderDetail, filterOrdersByStatus } from '../src/adminOrders.js';

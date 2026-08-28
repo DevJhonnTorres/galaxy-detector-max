@@ -25,10 +25,9 @@
 </section>
 
 <script type="module">
-  import { db } from '../src/firebase-client.js';
   import { mountCatalog } from '../src/catalog.js';
 
-  mountCatalog(document.getElementById('catalogo'), db, window.localStorage);
+  mountCatalog(document.getElementById('catalogo'), window.localStorage);
 </script>
 </body>
 </html>

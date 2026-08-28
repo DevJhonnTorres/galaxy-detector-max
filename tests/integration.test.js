@@ -1,19 +1,12 @@
-// tests/integration.test.js
-//
-// Todos los demas tests mockean a sus colaboradores, asi que nada ejercita el
-// traspaso real entre lo que /api/create-order escribe en Firestore y lo que
-// /api/mp-webhook lee de vuelta bajo las reglas de transaccion del SDK real.
-// Asi paso desapercibido C1 (lectura despues de escritura dentro de la transaccion).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockGetDb = vi.fn();
-const mockCreatePreference = vi.fn();
+const mockGetSupabaseAdmin = vi.fn();
+const mockCreatePreference = vi.fn(async () => ({ id: 'pref-1', initPoint: 'https://mp.example/pay' }));
 const mockGetPayment = vi.fn();
 const mockSendEmail = vi.fn(async () => {});
 
-vi.mock('../api/_lib/firebaseAdmin.js', () => ({
-  getFirestoreDb: (...args) => mockGetDb(...args),
-  FieldValue: { serverTimestamp: () => 'SERVER_TS' },
+vi.mock('../api/_lib/supabaseAdmin.js', () => ({
+  getSupabaseAdmin: (...args) => mockGetSupabaseAdmin(...args),
 }));
 vi.mock('../api/_lib/mercadopago.js', () => ({
   createPreference: (...args) => mockCreatePreference(...args),
@@ -23,129 +16,191 @@ vi.mock('../api/_lib/resend.js', () => ({
   sendOrderPaidEmail: (...args) => mockSendEmail(...args),
 }));
 
-// Firestore en memoria, compartido por los dos handlers. `runTransaction` aplica la
-// MISMA regla que el SDK real: prohibido leer despues de haber escrito.
-function createFakeFirestore(initialData = {}) {
-  const store = {};
-  for (const [collectionName, docs] of Object.entries(initialData)) {
-    store[collectionName] = {};
-    for (const [docId, data] of Object.entries(docs)) store[collectionName][docId] = { ...data };
-  }
-  let autoId = 0;
-
-  function ensureCollection(name) {
-    if (!store[name]) store[name] = {};
-    return store[name];
-  }
-
-  function makeDocRef(collectionName, id) {
-    return {
-      id,
-      __collection: collectionName,
-      async get() {
-        const data = ensureCollection(collectionName)[id];
-        return { id, exists: data !== undefined, data: () => (data === undefined ? undefined : { ...data }) };
-      },
-      async update(patch) {
-        const collection = ensureCollection(collectionName);
-        if (collection[id] === undefined) {
-          throw new Error(`documento inexistente: ${collectionName}/${id}`);
-        }
-        collection[id] = { ...collection[id], ...patch };
-      },
-    };
-  }
-
+function makeRes() {
   return {
-    __store: store,
-    collection(name) {
-      return {
-        doc: (id) => makeDocRef(name, id),
-        async add(data) {
-          autoId += 1;
-          const id = `${name}-${autoId}`;
-          ensureCollection(name)[id] = { ...data };
-          return makeDocRef(name, id);
-        },
-      };
-    },
-    async runTransaction(fn) {
-      let hasWritten = false;
-      const tx = {
-        async get(ref) {
-          if (hasWritten) {
-            throw new Error('Firestore transactions require all reads to be executed before all writes.');
-          }
-          return ref.get();
-        },
-        update(ref, patch) {
-          hasWritten = true;
-          const collection = ensureCollection(ref.__collection);
-          collection[ref.id] = { ...collection[ref.id], ...patch };
-        },
-        set(ref, data) {
-          hasWritten = true;
-          ensureCollection(ref.__collection)[ref.id] = { ...data };
-        },
-      };
-      return fn(tx);
-    },
-  };
-}
-
-function makeReqRes(body) {
-  const req = { method: 'POST', body, query: {} };
-  const res = {
     statusCode: null,
     body: null,
     status(code) { this.statusCode = code; return this; },
     json(payload) { this.body = payload; return this; },
     end() { return this; },
   };
-  return { req, res };
 }
+
+// Fake de Supabase: almacen en memoria + una implementacion en JS de la RPC
+// `confirm_order_payment` que respeta el mismo contrato que la funcion de Postgres
+// (mismos `outcome`, misma guarda de stock, misma idempotencia).
+function createFakeSupabase(initialProducts) {
+  const store = {
+    products: new Map(initialProducts.map((p) => [p.id, { ...p }])),
+    orders: new Map(),
+  };
+  let orderSeq = 0;
+
+  function queryBuilder(table) {
+    let rows = [...store[table].values()];
+    const builder = {
+      select: () => builder,
+      eq(column, value) { rows = rows.filter((r) => r[column] === value); return builder; },
+      in(column, values) { rows = rows.filter((r) => values.includes(r[column])); return builder; },
+      order: () => builder,
+      maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      single: async () => ({ data: rows[0] ?? null, error: null }),
+      then: (resolve) => resolve({ data: rows, error: null }),
+    };
+    return builder;
+  }
+
+  const client = {
+    from(table) {
+      return {
+        select: () => queryBuilder(table),
+        insert(row) {
+          const id = table === 'orders' ? `order-${++orderSeq}` : row.id;
+          const saved = { id, status: 'pending', ...row };
+          store[table].set(id, saved);
+          return {
+            select: () => ({ single: async () => ({ data: saved, error: null }) }),
+            then: (resolve) => resolve({ data: [saved], error: null }),
+          };
+        },
+        update(patch) {
+          return {
+            eq: async (column, value) => {
+              for (const [key, row] of store[table]) {
+                if (row[column] === value) store[table].set(key, { ...row, ...patch });
+              }
+              return { error: null };
+            },
+          };
+        },
+      };
+    },
+
+    async rpc(name, params) {
+      if (name !== 'confirm_order_payment') throw new Error('rpc inesperada: ' + name);
+      const order = store.orders.get(params.p_order_id);
+      if (!order) return { data: { outcome: 'not_found' }, error: null };
+      if (order.status === 'paid') return { data: { outcome: 'already_paid' }, error: null };
+
+      if (params.p_status !== 'approved') {
+        store.orders.set(order.id, {
+          ...order,
+          status: params.p_status,
+          mp_payment_id: params.p_payment_id,
+        });
+        return { data: { outcome: 'not_approved' }, error: null };
+      }
+
+      // Guarda de sobreventa: equivalente al `WHERE stock >= qty` de la funcion real.
+      for (const item of order.items) {
+        const product = store.products.get(item.productId);
+        if (!product || product.stock < item.qty) {
+          return { data: null, error: { message: 'stock insuficiente' } };
+        }
+      }
+      for (const item of order.items) {
+        const product = store.products.get(item.productId);
+        store.products.set(product.id, { ...product, stock: product.stock - item.qty });
+      }
+      store.orders.set(order.id, { ...order, status: 'paid', mp_payment_id: params.p_payment_id });
+
+      return { data: { outcome: 'paid', order }, error: null };
+    },
+  };
+
+  return { client, store };
+}
+
+const validCustomer = { nombre: 'Ana', telefono: '3001234567', correo: 'ana@example.com' };
+const validShipping = { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.SITE_URL = 'https://tienda.example';
 });
 
-describe('integracion create-order -> mp-webhook -> stock', () => {
-  it('un pedido de 2 productos queda paid y descuenta el stock de ambos', async () => {
-    const db = createFakeFirestore({
-      products: {
-        p1: { name: 'Galaxy Detector Max', price: 2500000, stock: 5, active: true },
-        p2: { name: 'Bobina extra', price: 300000, stock: 3, active: true },
-      },
-    });
-    mockGetDb.mockReturnValue(db);
-    mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
+describe('integracion create-order -> mp-webhook', () => {
+  it('crea un pedido de 2 productos y lo confirma descontando el stock de ambos', async () => {
+    const { client, store } = createFakeSupabase([
+      { id: 'p1', name: 'Galaxy Detector Max', price: 2500000, stock: 5, active: true },
+      { id: 'p2', name: 'Bobina extra', price: 300000, stock: 3, active: true },
+    ]);
+    mockGetSupabaseAdmin.mockReturnValue(client);
 
     const { default: createOrder } = await import('../api/create-order.js');
-    const created = makeReqRes({
-      items: [{ productId: 'p1', qty: 2 }, { productId: 'p2', qty: 1 }],
-      customer: { nombre: 'Ana', telefono: '3001234567', correo: 'ana@example.com' },
-      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
-    });
-    await createOrder(created.req, created.res);
+    const createRes = makeRes();
+    await createOrder({
+      method: 'POST',
+      body: {
+        items: [{ productId: 'p1', qty: 2 }, { productId: 'p2', qty: 1 }],
+        customer: validCustomer,
+        shipping: validShipping,
+      },
+    }, createRes);
 
-    expect(created.res.statusCode).toBe(200);
-    const orderId = created.res.body.orderId;
-    expect(db.__store.orders[orderId]).toEqual(
-      expect.objectContaining({ status: 'pending', total: 5300000, mpPreferenceId: 'pref-1' })
-    );
+    expect(createRes.statusCode).toBe(200);
+    const { orderId } = createRes.body;
+    expect(store.orders.get(orderId).status).toBe('pending');
+    expect(store.orders.get(orderId).total).toBe(5300000);
 
     mockGetPayment.mockResolvedValue({ status: 'approved', external_reference: orderId });
 
-    const { default: mpWebhook } = await import('../api/mp-webhook.js');
-    const notified = makeReqRes({ type: 'payment', data: { id: 'pay-1' } });
-    await mpWebhook(notified.req, notified.res);
+    const { default: webhook } = await import('../api/mp-webhook.js');
+    const hookRes = makeRes();
+    await webhook({ method: 'POST', body: { type: 'payment', data: { id: 'pay-1' } }, query: {} }, hookRes);
 
-    expect(notified.res.statusCode).toBe(200);
-    expect(db.__store.orders[orderId].status).toBe('paid');
-    expect(db.__store.orders[orderId].mpPaymentId).toBe('pay-1');
-    expect(db.__store.orders[orderId].stockShortfall).toBeUndefined();
-    expect(db.__store.products.p1.stock).toBe(3);
-    expect(db.__store.products.p2.stock).toBe(2);
+    expect(hookRes.statusCode).toBe(200);
+    expect(store.orders.get(orderId).status).toBe('paid');
+    expect(store.products.get('p1').stock).toBe(3);
+    expect(store.products.get('p2').stock).toBe(2);
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('no descuenta stock dos veces si el webhook llega repetido', async () => {
+    const { client, store } = createFakeSupabase([
+      { id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true },
+    ]);
+    mockGetSupabaseAdmin.mockReturnValue(client);
+
+    const { default: createOrder } = await import('../api/create-order.js');
+    const createRes = makeRes();
+    await createOrder({
+      method: 'POST',
+      body: {
+        items: [{ productId: 'p1', qty: 2 }],
+        customer: validCustomer,
+        shipping: validShipping,
+      },
+    }, createRes);
+    const { orderId } = createRes.body;
+
+    mockGetPayment.mockResolvedValue({ status: 'approved', external_reference: orderId });
+    const { default: webhook } = await import('../api/mp-webhook.js');
+
+    await webhook({ method: 'POST', body: { type: 'payment', data: { id: 'pay-1' } }, query: {} }, makeRes());
+    await webhook({ method: 'POST', body: { type: 'payment', data: { id: 'pay-1' } }, query: {} }, makeRes());
+
+    expect(store.products.get('p1').stock).toBe(3);
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('el precio del cliente se ignora: el total sale de la base de datos', async () => {
+    const { client, store } = createFakeSupabase([
+      { id: 'p1', name: 'GDM', price: 2500000, stock: 5, active: true },
+    ]);
+    mockGetSupabaseAdmin.mockReturnValue(client);
+
+    const { default: createOrder } = await import('../api/create-order.js');
+    const createRes = makeRes();
+    await createOrder({
+      method: 'POST',
+      body: {
+        items: [{ productId: 'p1', qty: 1, price: 1 }],
+        customer: validCustomer,
+        shipping: validShipping,
+      },
+    }, createRes);
+
+    expect(store.orders.get(createRes.body.orderId).total).toBe(2500000);
   });
 });

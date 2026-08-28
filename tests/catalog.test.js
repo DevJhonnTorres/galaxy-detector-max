@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../src/supabase-client.js', () => ({
+  supabase: { from: vi.fn() },
+}));
+
 import { renderProductCard, renderCatalog } from '../src/catalog.js';
 
 describe('renderProductCard', () => {
