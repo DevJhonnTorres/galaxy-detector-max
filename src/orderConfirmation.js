@@ -1,15 +1,17 @@
+import { clearCart } from './cart.js';
+
 export function renderOrderSummary(order) {
   if (!order) return '<p>No encontramos tu pedido.</p>';
   const itemsHtml = order.items.map((it) => `<li>${it.qty} x ${it.name}</li>`).join('');
   return `
-    <h2>Gracias por tu compra, ${order.customer?.nombre ?? ''}</h2>
+    <h2>Pedido de ${order.customer?.nombre ?? ''}</h2>
     <p>Estado del pedido: <b>${order.status}</b></p>
     <ul>${itemsHtml}</ul>
     <p>Total: $${order.total.toLocaleString('es-CO')} COP</p>
   `;
 }
 
-export async function mountOrderConfirmation(container) {
+export async function mountOrderConfirmation(container, storage) {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
   if (!id) {
@@ -23,4 +25,10 @@ export async function mountOrderConfirmation(container) {
   }
   const order = await response.json();
   container.innerHTML = renderOrderSummary(order);
+
+  // Solo vaciamos el carrito cuando el pedido quedo pagado. Si sigue pending o fue
+  // rechazado, el cliente tiene que conservar su carrito para reintentar.
+  if (storage && order?.status === 'paid') {
+    clearCart(storage);
+  }
 }

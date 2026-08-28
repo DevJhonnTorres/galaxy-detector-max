@@ -1,4 +1,4 @@
-import { getCart, clearCart } from './cart.js';
+import { getCart } from './cart.js';
 
 export function validateCheckoutForm(data) {
   const errors = {};
@@ -52,8 +52,10 @@ export function mountCheckoutPage(form, storage) {
       return;
     }
 
+    // El carrito NO se vacia aqui: si el pago se rechaza o el cliente abandona el
+    // checkout, tiene que poder volver e intentar de nuevo. Se vacia en la pagina de
+    // confirmacion, solo cuando el pedido quedo pagado (ver src/orderConfirmation.js).
     const { initPoint } = await response.json();
-    clearCart(storage);
     window.location.href = initPoint;
   });
 }
