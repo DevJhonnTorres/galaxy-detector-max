@@ -40,8 +40,9 @@ create table admins (
 alter table admins enable row level security;  -- sin politicas: nadie la lee con la anon key
 
 create or replace function is_admin() returns boolean
-language sql security definer stable as $$
-  select exists (select 1 from admins where user_id = auth.uid());
+language sql security definer stable
+set search_path = '' as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
 $$;
 
 -- ---------- RLS ----------
@@ -68,13 +69,14 @@ create or replace function confirm_order_payment(
   p_payment_id text,
   p_status     text
 ) returns jsonb
-language plpgsql security definer as $$
+language plpgsql security definer
+set search_path = '' as $$
 declare
-  v_order   orders%rowtype;
+  v_order   public.orders%rowtype;
   v_item    jsonb;
   v_updated integer;
 begin
-  select * into v_order from orders where id = p_order_id for update;
+  select * into v_order from public.orders where id = p_order_id for update;
 
   if not found then
     return jsonb_build_object('outcome', 'not_found');
@@ -87,14 +89,14 @@ begin
   end if;
 
   if p_status <> 'approved' then
-    update orders
+    update public.orders
        set status = p_status, mp_payment_id = p_payment_id, updated_at = now()
      where id = p_order_id;
     return jsonb_build_object('outcome', 'not_approved');
   end if;
 
   for v_item in select * from jsonb_array_elements(v_order.items) loop
-    update products
+    update public.products
        set stock = stock - (v_item->>'qty')::int, updated_at = now()
      where id = (v_item->>'productId')::uuid
        and stock >= (v_item->>'qty')::int;
@@ -106,9 +108,14 @@ begin
     end if;
   end loop;
 
-  update orders
+  update public.orders
      set status = 'paid', mp_payment_id = p_payment_id, updated_at = now()
    where id = p_order_id;
 
   return jsonb_build_object('outcome', 'paid', 'order', to_jsonb(v_order));
 end $$;
+
+-- PostgREST expone toda funcion al rol `anon`, y la anon key viaja en el navegador.
+-- Sin este revoke, cualquiera podria marcar un pedido como pagado sin pagar.
+revoke execute on function confirm_order_payment(uuid, text, text) from public, anon, authenticated;
+grant  execute on function confirm_order_payment(uuid, text, text) to service_role;
