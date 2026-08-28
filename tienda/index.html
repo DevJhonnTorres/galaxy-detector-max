@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tienda | Galaxy Detector Max</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header>
+  <nav>
+    <a href="../index.html#top" class="brand"><span>GALAXY <em>DETECTOR</em> MAX</span></a>
+    <div class="navlinks">
+      <a href="../index.html#tecnologia">Tecnología</a>
+      <a href="index.html">Tienda</a>
+      <a href="carrito.html">Carrito</a>
+    </div>
+    <a class="btn btn-gold nav-cta" href="carrito.html">Ver carrito</a>
+  </nav>
+</header>
+
+<section class="wrap" style="padding:60px 24px;">
+  <h1>Nuestros productos</h1>
+  <div id="catalogo" class="feat-grid" style="margin-top:30px;">Cargando productos...</div>
+</section>
+
+<script type="module">
+  import { db } from '../src/firebase-client.js';
+  import { mountCatalog } from '../src/catalog.js';
+
+  mountCatalog(document.getElementById('catalogo'), db, window.localStorage);
+</script>
+</body>
+</html>
