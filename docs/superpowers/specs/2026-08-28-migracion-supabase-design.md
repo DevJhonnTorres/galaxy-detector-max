@@ -67,7 +67,21 @@ sobreventa es imposible, así que no hay nada que señalizar.
 
 Reemplaza `firestore.rules`. Sustituye también el chequeo por UID literal que aquel archivo requería.
 
+La identidad del admin vive en una tabla `admins` (una fila, insertada a mano una vez con el `id` del
+usuario creado en Supabase Auth). Es más simple y robusto que un `current_setting` de sesión, y evita
+incrustar un correo literal en las políticas.
+
 ```sql
+create table admins (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table admins enable row level security;   -- sin políticas: nadie la lee vía anon key
+
+create or replace function is_admin() returns boolean
+language sql security definer stable as $$
+  select exists (select 1 from admins where user_id = auth.uid());
+$$;
+
 alter table products enable row level security;
 alter table orders   enable row level security;
 
@@ -78,13 +92,16 @@ create policy "productos activos visibles para todos"
 -- Solo el admin escribe productos y lee pedidos
 create policy "admin gestiona productos"
   on products for all to authenticated
-  using (auth.jwt() ->> 'email' = current_setting('app.admin_email', true))
-  with check (auth.jwt() ->> 'email' = current_setting('app.admin_email', true));
+  using (is_admin()) with check (is_admin());
 
 create policy "admin lee pedidos"
-  on orders for select to authenticated
-  using (auth.jwt() ->> 'email' = current_setting('app.admin_email', true));
+  on orders for select to authenticated using (is_admin());
 ```
+
+Nota: la política pública de `select` sobre `products` filtra por `active = true`, así que el panel
+admin —que debe ver también los inactivos— depende de la política `admin gestiona productos` (`for all`
+cubre `select`). Las políticas de Postgres son permisivas y se combinan con `OR`, de modo que el admin
+ve todo y el público solo lo activo.
 
 Nadie —ni siquiera un usuario autenticado— puede escribir en `orders` mediante RLS: los pedidos solo
 se crean y modifican con la *service_role key* desde las funciones de Vercel, que salta RLS por diseño.
