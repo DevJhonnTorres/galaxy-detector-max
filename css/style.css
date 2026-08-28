@@ -635,3 +635,43 @@
   }
   .doc-x li::before{content:"×";color:var(--red);}
   .doc-check li::before{content:"✓";color:var(--gold-1);}
+
+  /* ---------- REVELADO AL SCROLL ---------- */
+  /* `js-anim` la pone el <head> antes de pintar: sin JS la clase no existe y nada
+     se oculta jamas. Es la diferencia entre una animacion y una pagina en blanco. */
+  .js-anim .reveal{
+    opacity:0;
+    transform:translateY(20px);
+    transition:opacity .6s cubic-bezier(.22,.61,.36,1), transform .6s cubic-bezier(.22,.61,.36,1);
+    will-change:opacity, transform;
+  }
+  .js-anim .reveal.is-visible{
+    opacity:1;
+    transform:none;
+  }
+  /* Terminada la entrada, se libera la capa de composicion que reservo el navegador. */
+  .js-anim .reveal.is-visible{will-change:auto;}
+
+  /* El hero no espera al scroll: ya esta en pantalla al cargar. */
+  .js-anim .hero-content > *{
+    opacity:0;
+    animation:heroIn .7s cubic-bezier(.22,.61,.36,1) forwards;
+  }
+  .js-anim .hero-content > *:nth-child(1){animation-delay:.05s;}
+  .js-anim .hero-content > *:nth-child(2){animation-delay:.15s;}
+  .js-anim .hero-content > *:nth-child(3){animation-delay:.25s;}
+  .js-anim .hero-content > *:nth-child(4){animation-delay:.35s;}
+  .js-anim .hero-content > *:nth-child(5){animation-delay:.45s;}
+  @keyframes heroIn{
+    from{opacity:0;transform:translateY(22px);}
+    to{opacity:1;transform:none;}
+  }
+
+  /* Quien pidio menos movimiento ve el contenido de una vez, sin desplazamientos. */
+  @media (prefers-reduced-motion: reduce){
+    .js-anim .reveal,
+    .js-anim .reveal.is-visible{
+      opacity:1;transform:none;transition:none;
+    }
+    .js-anim .hero-content > *{opacity:1;animation:none;}
+  }
