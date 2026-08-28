@@ -23,32 +23,40 @@ export default async function handler(req, res) {
     return;
   }
 
-  const db = getFirestoreDb();
+  let priced;
+  let orderRef;
 
-  const productsById = {};
-  for (const item of items) {
-    const snap = await db.collection('products').doc(item.productId).get();
-    if (snap.exists) productsById[item.productId] = snap.data();
-  }
+  try {
+    const db = getFirestoreDb();
 
-  const priced = buildOrderFromCart(items, productsById);
-  if (!priced.ok) {
-    res.status(400).json({ error: priced.error, message: priced.message });
+    const productsById = {};
+    for (const item of items) {
+      const snap = await db.collection('products').doc(item.productId).get();
+      if (snap.exists) productsById[item.productId] = snap.data();
+    }
+
+    priced = buildOrderFromCart(items, productsById);
+    if (!priced.ok) {
+      res.status(400).json({ error: priced.error, message: priced.message });
+      return;
+    }
+
+    const now = new Date();
+    orderRef = await db.collection('orders').add({
+      items: priced.items,
+      customer,
+      shipping,
+      total: priced.total,
+      status: 'pending',
+      mpPreferenceId: null,
+      mpPaymentId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (err) {
+    res.status(502).json({ error: 'FIRESTORE_ERROR' });
     return;
   }
-
-  const now = new Date();
-  const orderRef = await db.collection('orders').add({
-    items: priced.items,
-    customer,
-    shipping,
-    total: priced.total,
-    status: 'pending',
-    mpPreferenceId: null,
-    mpPaymentId: null,
-    createdAt: now,
-    updatedAt: now,
-  });
 
   const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
 
@@ -65,7 +73,12 @@ export default async function handler(req, res) {
       notificationUrl: `${siteUrl}/api/mp-webhook`,
     });
   } catch (err) {
-    await orderRef.update({ status: 'failed', updatedAt: new Date() });
+    try {
+      await orderRef.update({ status: 'failed', updatedAt: new Date() });
+    } catch (updateErr) {
+      // best effort: marking the order as failed also failed, but we still
+      // must respond to the client rather than leaving the request hanging.
+    }
     res.status(502).json({ error: 'MP_PREFERENCE_FAILED' });
     return;
   }

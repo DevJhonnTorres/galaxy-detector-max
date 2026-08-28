@@ -65,6 +65,18 @@ describe('POST /api/create-order', () => {
     expect(res.body.error).toBe('INVALID_CUSTOMER');
   });
 
+  it('rechaza datos de envio incompletos', async () => {
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
+      shipping: { direccion: '', ciudad: '', departamento: '' },
+    });
+    await handler(req, res);
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe('INVALID_SHIPPING');
+  });
+
   it('crea el pedido y la preferencia en el camino feliz', async () => {
     const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
     const orderRef = {
@@ -123,5 +135,51 @@ describe('POST /api/create-order', () => {
 
     expect(res.statusCode).toBe(502);
     expect(orderRef.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
+
+  it('responde 502 con FIRESTORE_ERROR si falla la lectura/escritura en Firestore', async () => {
+    mockGetDb.mockImplementation(() => {
+      throw new Error('Firestore no disponible');
+    });
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
+      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+    });
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(res.body.error).toBe('FIRESTORE_ERROR');
+    expect(mockCreatePreference).not.toHaveBeenCalled();
+  });
+
+  it('responde 502 aunque marcar el pedido como failed tambien falle', async () => {
+    const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
+    const orderRef = {
+      id: 'order-3',
+      update: vi.fn(async () => { throw new Error('no se pudo actualizar el pedido'); }),
+    };
+    const ordersCollection = { add: vi.fn(async () => orderRef) };
+    const db = {
+      collection: vi.fn((name) => {
+        if (name === 'products') return { doc: () => productDoc };
+        if (name === 'orders') return ordersCollection;
+      }),
+    };
+    mockGetDb.mockReturnValue(db);
+    mockCreatePreference.mockRejectedValue(new Error('MP caido'));
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: { nombre: 'Ana', telefono: '300', correo: 'a@a.com' },
+      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+    });
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(502);
+    expect(res.body.error).toBe('MP_PREFERENCE_FAILED');
   });
 });
