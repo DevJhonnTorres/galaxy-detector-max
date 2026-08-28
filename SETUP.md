@@ -5,11 +5,21 @@
 2. Activa **Firestore Database** (modo producción, región más cercana a Colombia).
 3. Activa **Authentication → Sign-in method → Correo electrónico/contraseña**.
 4. En **Authentication → Users**, agrega manualmente tu usuario admin (tu correo + una contraseña).
-5. En **Configuración del proyecto → General**, agrega una app web y copia el objeto de configuración
-   a `src/firebase-config.js` (copia primero `src/firebase-config.example.js`).
-6. En **Configuración del proyecto → Cuentas de servicio**, genera una clave privada (JSON). Ese archivo
+5. En esa misma pantalla, copia el **UID** de tu usuario admin y pégalo en `firestore.rules`,
+   reemplazando el texto `REEMPLAZA_CON_TU_UID_DE_ADMIN`. Después vuelve a desplegar las reglas
+   con `firebase deploy --only firestore:rules` (ver paso 8). Sin esto, **nadie** podrá ver los
+   pedidos ni editar productos desde el panel admin.
+6. En **Authentication → Settings → User actions**, desactiva **"Enable create (sign-up)"**. Firebase
+   permite el registro público por defecto y la `apiKey` web no es secreta, así que cualquiera podría
+   crearse una cuenta. Es defensa en profundidad junto con el UID del paso anterior.
+7. En **Configuración del proyecto → General**, agrega una app web y pega el objeto de configuración
+   en `src/firebase-config.js`. Ese archivo **sí se versiona** (va al repo y al deploy): la config web
+   de Firebase no es secreta — la seguridad la dan las reglas de Firestore, no ocultar la `apiKey`.
+   Edítalo directamente con los valores de tu proyecto, igual que editas `index.html`.
+   (`src/firebase-config.example.js` queda solo como referencia del formato.)
+8. En **Configuración del proyecto → Cuentas de servicio**, genera una clave privada (JSON). Ese archivo
    completo, en una sola línea, va en la variable de entorno `FIREBASE_SERVICE_ACCOUNT`.
-7. Instala Firebase CLI (`npm install -g firebase-tools`), inicia sesión (`firebase login`) y despliega
+9. Instala Firebase CLI (`npm install -g firebase-tools`), inicia sesión (`firebase login`) y despliega
    las reglas: `firebase deploy --only firestore:rules --project <tu-project-id>`.
 
 ## 2. Mercado Pago
