@@ -47,6 +47,28 @@ describe('buildOrderFromCart', () => {
     expect(result.error).toBe('INVALID_QTY');
   });
 
+  it('agrupa lineas duplicadas del mismo producto y valida el stock contra el total', () => {
+    // Cada linea pasaria la validacion por separado (5 <= 5), pero juntas son 10.
+    const result = buildOrderFromCart(
+      [{ productId: 'p1', qty: 5 }, { productId: 'p1', qty: 5 }],
+      productsById
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe('INSUFFICIENT_STOCK');
+  });
+
+  it('suma las cantidades duplicadas en un solo item cuando si hay stock', () => {
+    const result = buildOrderFromCart(
+      [{ productId: 'p1', qty: 2 }, { productId: 'p1', qty: 1 }],
+      productsById
+    );
+    expect(result.ok).toBe(true);
+    expect(result.items).toEqual([
+      { productId: 'p1', name: 'Galaxy Detector Max', price: 2500000, qty: 3 },
+    ]);
+    expect(result.total).toBe(7500000);
+  });
+
   it('suma correctamente varios items distintos', () => {
     const result = buildOrderFromCart(
       [{ productId: 'p1', qty: 1 }],

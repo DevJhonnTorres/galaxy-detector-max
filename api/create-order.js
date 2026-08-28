@@ -2,6 +2,21 @@ import { buildOrderFromCart } from './_lib/orderPricing.js';
 import { getFirestoreDb } from './_lib/firebaseAdmin.js';
 import { createPreference } from './_lib/mercadopago.js';
 
+const MAX_FIELD_LENGTH = 200;
+const CUSTOMER_FIELDS = ['nombre', 'telefono', 'correo'];
+const SHIPPING_FIELDS = ['direccion', 'ciudad', 'departamento', 'codigoPostal', 'pais'];
+
+// El cuerpo de la peticion es publico: nunca se guarda tal cual. Solo se copian los
+// campos conocidos y se recorta su longitud (truncar, no rechazar el pedido entero).
+function pickFields(source, fields) {
+  const picked = {};
+  for (const field of fields) {
+    const value = source?.[field];
+    picked[field] = value === undefined || value === null ? '' : String(value).slice(0, MAX_FIELD_LENGTH);
+  }
+  return picked;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
@@ -44,8 +59,8 @@ export default async function handler(req, res) {
     const now = new Date();
     orderRef = await db.collection('orders').add({
       items: priced.items,
-      customer,
-      shipping,
+      customer: pickFields(customer, CUSTOMER_FIELDS),
+      shipping: pickFields(shipping, SHIPPING_FIELDS),
       total: priced.total,
       status: 'pending',
       mpPreferenceId: null,

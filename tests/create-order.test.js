@@ -112,6 +112,38 @@ describe('POST /api/create-order', () => {
     );
   });
 
+  it('solo guarda los campos conocidos de cliente y envio, recortados a 200 caracteres', async () => {
+    const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
+    const orderRef = { id: 'order-4', update: vi.fn(async () => {}) };
+    const ordersCollection = { add: vi.fn(async () => orderRef) };
+    const db = {
+      collection: vi.fn((name) => {
+        if (name === 'products') return { doc: () => productDoc };
+        if (name === 'orders') return ordersCollection;
+      }),
+    };
+    mockGetDb.mockReturnValue(db);
+    mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: { nombre: 'A'.repeat(500), telefono: '300', correo: 'a@a.com', isAdmin: true },
+      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima', notas: 'campo inesperado' },
+    });
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(200);
+    const written = ordersCollection.add.mock.calls[0][0];
+    expect(Object.keys(written.customer).sort()).toEqual(['correo', 'nombre', 'telefono']);
+    expect(Object.keys(written.shipping).sort()).toEqual(
+      ['ciudad', 'codigoPostal', 'departamento', 'direccion', 'pais']
+    );
+    expect(written.customer.isAdmin).toBeUndefined();
+    expect(written.shipping.notas).toBeUndefined();
+    expect(written.customer.nombre).toHaveLength(200);
+  });
+
   it('marca el pedido como failed si Mercado Pago falla', async () => {
     const productDoc = { get: vi.fn(async () => makeProductSnap(true, { name: 'GDM', price: 1000, stock: 5, active: true })) };
     const orderRef = { id: 'order-2', update: vi.fn(async () => {}) };
