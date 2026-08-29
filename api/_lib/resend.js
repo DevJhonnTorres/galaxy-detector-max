@@ -55,6 +55,20 @@ function itemsTable(items = []) {
   `;
 }
 
+// Los filtros de spam penalizan un correo que solo trae HTML: una alternativa en
+// texto plano es de los factores mas baratos para mejorar la entrega.
+function itemsText(items = []) {
+  return (items || [])
+    .map((it) => `  ${it.qty} x ${it.name} — ${formatCop((it.price || 0) * (it.qty || 0))}`)
+    .join('\n');
+}
+
+function shippingText(shipping = {}) {
+  return [shipping.direccion, shipping.ciudad, shipping.departamento, shipping.codigoPostal, shipping.pais]
+    .filter(Boolean)
+    .join(', ') || 'Sin direccion registrada';
+}
+
 function shippingBlock(shipping = {}) {
   const linea = [shipping.direccion, shipping.ciudad, shipping.departamento, shipping.codigoPostal, shipping.pais]
     .filter(Boolean)
@@ -96,6 +110,20 @@ export async function sendOrderPaidEmail(order) {
     to,
     replyTo: cliente.correo || undefined,
     subject: `Nuevo pedido pagado #${ref} — ${formatCop(order.total)} COP`,
+    text: [
+      `Pedido #${ref} pagado. Ya puedes preparar el envio.`,
+      '',
+      'ENVIAR A',
+      `${cliente.nombre ?? ''}`,
+      shippingText(order.shipping),
+      `Tel: ${cliente.telefono ?? ''}`,
+      `Correo: ${cliente.correo ?? ''}`,
+      '',
+      'ARTICULOS',
+      itemsText(order.items),
+      '',
+      `TOTAL: ${formatCop(order.total)} COP`,
+    ].join('\n'),
     html: wrapper(`
       <h2 style="margin:0 0 6px;font-size:19px;color:#111;">Pedido #${ref} pagado</h2>
       <p style="margin:0 0 22px;color:#666;font-size:14px;">Ya puedes preparar el envio.</p>
@@ -134,6 +162,24 @@ export async function sendCustomerReceiptEmail(order, siteUrl) {
     from: getFrom(),
     to: cliente.correo,
     subject: `Confirmamos tu pedido #${ref} — Galaxy Detector Max`,
+    text: [
+      `Gracias por tu compra${cliente.nombre ? `, ${cliente.nombre}` : ''}.`,
+      '',
+      `Recibimos tu pago. Comprobante del pedido #${ref}.`,
+      'Nos pondremos en contacto para coordinar la entrega.',
+      '',
+      'ARTICULOS',
+      itemsText(order.items),
+      '',
+      'Envio: Gratis',
+      `TOTAL: ${formatCop(order.total)} COP`,
+      '',
+      'DIRECCION DE ENVIO',
+      shippingText(order.shipping),
+      ...(enlace ? ['', `Ver tu comprobante: ${enlace}`] : []),
+      '',
+      'Galaxy Detector Max — WhatsApp 317 863 0954',
+    ].join('\n'),
     html: wrapper(`
       <h2 style="margin:0 0 6px;font-size:19px;color:#111;">Gracias por tu compra${cliente.nombre ? `, ${escapeHtml(cliente.nombre)}` : ''}</h2>
       <p style="margin:0 0 22px;color:#666;font-size:14px;line-height:1.6;">

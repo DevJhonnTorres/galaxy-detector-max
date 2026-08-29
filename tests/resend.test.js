@@ -115,3 +115,28 @@ describe('sendCustomerReceiptEmail', () => {
     expect(html).toContain('&lt;script&gt;');
   });
 });
+
+describe('alternativa en texto plano', () => {
+  it('ambos correos incluyen version en texto, que mejora la entrega', async () => {
+    const { sendOrderPaidEmail, sendCustomerReceiptEmail } = await import('../api/_lib/resend.js');
+    const pedido = {
+      orderId: 'order-1',
+      items: [{ name: 'GDM', price: 300000, qty: 2 }],
+      customer: { nombre: 'Ana', telefono: '300', correo: 'ana@example.com' },
+      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+      total: 600000,
+    };
+
+    await sendOrderPaidEmail(pedido);
+    const aviso = mockSend.mock.calls[0][0];
+    expect(aviso.text).toContain('600.000');
+    expect(aviso.text).toContain('Calle 1');
+    expect(aviso.text).not.toContain('<');
+
+    await sendCustomerReceiptEmail(pedido, 'https://tienda.example');
+    const recibo = mockSend.mock.calls[1][0];
+    expect(recibo.text).toContain('Ana');
+    expect(recibo.text).toContain('https://tienda.example/tienda/gracias.html?id=order-1');
+    expect(recibo.text).not.toContain('<');
+  });
+});
