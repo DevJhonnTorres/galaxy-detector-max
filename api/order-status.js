@@ -23,7 +23,7 @@ export default async function handler(req, res) {
 
   const { data, error } = await supabase
     .from('orders')
-    .select('id, status, items, total, customer, shipping, created_at')
+    .select('id, status, items, total, customer, shipping, created_at, tracking_carrier, tracking_number, tracking_url, shipped_at')
     .eq('id', id)
     .maybeSingle();
 
@@ -50,5 +50,13 @@ export default async function handler(req, res) {
     customer: data.customer,
     shipping: data.shipping,
     createdAt: data.created_at,
+    tracking: data.tracking_number
+      ? {
+          carrier: data.tracking_carrier,
+          number: data.tracking_number,
+          url: data.tracking_url,
+          shippedAt: data.shipped_at,
+        }
+      : null,
   });
 }

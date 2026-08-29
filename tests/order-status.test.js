@@ -78,6 +78,7 @@ describe('GET /api/order-status', () => {
       customer: { nombre: 'Ana', telefono: '300', correo: 'ana@example.com' },
       shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
       created_at: '2026-08-29T10:00:00Z',
+      tracking_carrier: null, tracking_number: null, tracking_url: null, shipped_at: null,
     };
     const { client, from } = makeSupabase({ data: row, error: null });
     mockGetSupabaseAdmin.mockReturnValue(client);
@@ -95,6 +96,46 @@ describe('GET /api/order-status', () => {
       customer: row.customer,
       shipping: row.shipping,
       createdAt: '2026-08-29T10:00:00Z',
+      // Sin guia cargada no se inventa un bloque de seguimiento vacio.
+      tracking: null,
     });
+  });
+});
+
+describe('guia de envio', () => {
+  it('devuelve el seguimiento cuando hay guia cargada', async () => {
+    const row = {
+      id: 'order-1', status: 'paid', items: [], total: 1000,
+      customer: { nombre: 'Ana' }, shipping: {}, created_at: '2026-08-29T10:00:00Z',
+      tracking_carrier: 'Servientrega', tracking_number: 'ABC123',
+      tracking_url: 'https://servientrega.com/ABC123', shipped_at: '2026-08-30T10:00:00Z',
+    };
+    const { client } = makeSupabase({ data: row, error: null });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+    const { default: handler } = await import('../api/order-status.js');
+    const { req, res } = makeReqRes({ id: 'order-1' });
+    await handler(req, res);
+
+    expect(res.body.tracking).toEqual({
+      carrier: 'Servientrega',
+      number: 'ABC123',
+      url: 'https://servientrega.com/ABC123',
+      shippedAt: '2026-08-30T10:00:00Z',
+    });
+  });
+
+  it('no expone seguimiento si solo hay transportadora sin numero de guia', async () => {
+    const row = {
+      id: 'order-1', status: 'paid', items: [], total: 1000,
+      customer: {}, shipping: {}, created_at: '2026-08-29T10:00:00Z',
+      tracking_carrier: 'Servientrega', tracking_number: null, tracking_url: null, shipped_at: null,
+    };
+    const { client } = makeSupabase({ data: row, error: null });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+    const { default: handler } = await import('../api/order-status.js');
+    const { req, res } = makeReqRes({ id: 'order-1' });
+    await handler(req, res);
+
+    expect(res.body.tracking).toBeNull();
   });
 });

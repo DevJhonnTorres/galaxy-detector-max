@@ -56,6 +56,23 @@ export function renderOrderSummary(order) {
     .map((parte) => escapeHtml(parte))
     .join('<br>');
 
+  // El seguimiento solo aparece cuando existe: un bloque vacio prometiendo
+  // "proximamente" genera mas consultas de las que evita.
+  const t = order.tracking;
+  const seguimiento = t ? `
+    <div class="r-track">
+      <div class="r-track-head">
+        <span>Envio en camino</span>
+        ${t.shippedAt ? `<span class="r-track-date">Despachado el ${escapeHtml(formatDate(t.shippedAt))}</span>` : ''}
+      </div>
+      <p>
+        ${t.carrier ? `<strong>${escapeHtml(t.carrier)}</strong><br>` : ''}
+        Guia: <strong class="r-track-num">${escapeHtml(t.number)}</strong>
+      </p>
+      ${t.url ? `<a class="r-track-link" href="${escapeHtml(t.url)}" target="_blank" rel="noopener">Seguir mi envio</a>` : ''}
+    </div>
+  ` : '';
+
   return `
     <article class="receipt">
       <header class="r-head">
@@ -77,6 +94,7 @@ export function renderOrderSummary(order) {
       </header>
 
       ${estado.nota ? `<p class="r-note ${estado.clase}">${escapeHtml(estado.nota)}</p>` : ''}
+      ${seguimiento}
 
       <div class="r-cols">
         <section>

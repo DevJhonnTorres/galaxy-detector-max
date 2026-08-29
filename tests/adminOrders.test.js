@@ -4,7 +4,7 @@ vi.mock('../src/supabase-client.js', () => ({
   supabase: { from: vi.fn() },
 }));
 
-import { renderOrderRow, renderOrdersTable, renderOrderDetail, filterOrdersByStatus } from '../src/adminOrders.js';
+import { renderOrderRow, renderOrdersTable, renderOrderDetail, filterOrdersByStatus, shippingLabel, searchOrders } from '../src/adminOrders.js';
 
 describe('renderOrderRow', () => {
   it('muestra cliente, estado, total y un boton de detalle', () => {
@@ -89,5 +89,65 @@ describe('filterOrdersByStatus', () => {
     const result = filterOrdersByStatus(orders, 'paid');
     expect(result).toHaveLength(2);
     expect(result.every((o) => o.status === 'paid')).toBe(true);
+  });
+});
+
+describe('estado de envio', () => {
+  it('un pedido pagado sin guia esta por despachar', () => {
+    expect(shippingLabel({ status: 'paid' }).texto).toBe('Por despachar');
+  });
+
+  it('un pedido pagado con guia esta enviado', () => {
+    expect(shippingLabel({ status: 'paid', tracking_number: 'ABC' }).texto).toBe('Enviado');
+  });
+
+  it('un pedido sin pagar no tiene estado de envio', () => {
+    expect(shippingLabel({ status: 'pending' }).texto).toBe('—');
+  });
+});
+
+describe('filterOrdersByStatus con "por despachar"', () => {
+  it('devuelve solo los pagados que aun no tienen guia', () => {
+    const orders = [
+      { id: '1', status: 'paid' },
+      { id: '2', status: 'paid', tracking_number: 'ABC' },
+      { id: '3', status: 'pending' },
+    ];
+    const result = filterOrdersByStatus(orders, 'por-despachar');
+    expect(result.map((o) => o.id)).toEqual(['1']);
+  });
+});
+
+describe('searchOrders', () => {
+  const orders = [
+    { id: '11111111-1111-1111-1111-aaaaaaaa1234', customer: { nombre: 'Ana', correo: 'ana@example.com' } },
+    { id: '22222222-2222-2222-2222-bbbbbbbb5678', customer: { nombre: 'Luis', correo: 'luis@example.com' }, tracking_number: 'GUIA-99' },
+  ];
+
+  it('devuelve todo si no hay termino', () => {
+    expect(searchOrders(orders, '')).toHaveLength(2);
+    expect(searchOrders(orders, '   ')).toHaveLength(2);
+  });
+
+  it('busca por referencia corta, nombre, correo y guia', () => {
+    expect(searchOrders(orders, 'aaaa1234')).toHaveLength(1);
+    expect(searchOrders(orders, 'ana')).toHaveLength(1);
+    expect(searchOrders(orders, 'luis@example')).toHaveLength(1);
+    expect(searchOrders(orders, 'guia-99')).toHaveLength(1);
+  });
+
+  it('no revienta con pedidos sin cliente', () => {
+    expect(() => searchOrders([{ id: 'x' }], 'ana')).not.toThrow();
+  });
+});
+
+describe('renderOrderDetail con guia', () => {
+  it('precarga el formulario con la guia existente y la escapa', () => {
+    const html = renderOrderDetail({
+      id: 'order-1', items: [], customer: {}, shipping: {},
+      tracking_carrier: '"><script>alert(1)</script>', tracking_number: 'ABC123',
+    });
+    expect(html).toContain('value="ABC123"');
+    expect(html).not.toContain('<script>alert(1)</script>');
   });
 });
