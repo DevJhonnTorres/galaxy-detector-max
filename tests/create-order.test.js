@@ -232,3 +232,52 @@ describe('POST /api/create-order', () => {
     expect(inserted[0].shipping.notas).toBeUndefined();
   });
 });
+
+describe('URL de retorno', () => {
+  it('la deduce de la peticion cuando SITE_URL no esta configurado', async () => {
+    delete process.env.SITE_URL;
+    const { client } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
+      insertResult: { data: { id: 'order-9' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+    mockCreateCheckoutSession.mockResolvedValue({ id: 'cs_1', url: 'https://checkout.stripe.com/x' });
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: validCustomer,
+      shipping: validShipping,
+    });
+    req.headers = { host: 'galaxy-detector-max.vercel.app', 'x-forwarded-proto': 'https' };
+    await handler(req, res);
+
+    const { successUrl, cancelUrl } = mockCreateCheckoutSession.mock.calls[0][0];
+    expect(successUrl).toBe('https://galaxy-detector-max.vercel.app/tienda/gracias.html?id=order-9');
+    expect(cancelUrl).toContain('https://galaxy-detector-max.vercel.app/tienda/pago-fallido.html');
+  });
+
+  it('SITE_URL manda cuando esta configurado', async () => {
+    process.env.SITE_URL = 'https://galaxydetector.com/';
+    const { client } = makeSupabase({
+      productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
+      insertResult: { data: { id: 'order-9' }, error: null },
+    });
+    mockGetSupabaseAdmin.mockReturnValue(client);
+    mockCreateCheckoutSession.mockResolvedValue({ id: 'cs_1', url: 'https://checkout.stripe.com/x' });
+
+    const { default: handler } = await import('../api/create-order.js');
+    const { req, res } = makeReqRes({
+      items: [{ productId: 'p1', qty: 1 }],
+      customer: validCustomer,
+      shipping: validShipping,
+    });
+    req.headers = { host: 'otro.example' };
+    await handler(req, res);
+
+    // La barra final no se duplica.
+    expect(mockCreateCheckoutSession.mock.calls[0][0].successUrl)
+      .toBe('https://galaxydetector.com/tienda/gracias.html?id=order-9');
+    delete process.env.SITE_URL;
+  });
+});

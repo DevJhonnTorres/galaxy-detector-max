@@ -17,6 +17,20 @@ function pickFields(source, fields) {
   return picked;
 }
 
+// La URL de retorno se deduce de la propia peticion: olvidar SITE_URL devolvia al
+// cliente a localhost despues de pagar, con el cobro hecho y sin pagina que mostrar.
+// SITE_URL solo se usa como anulacion explicita (dominio propio, por ejemplo).
+function resolveSiteUrl(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
+
+  const host = req.headers?.['x-forwarded-host'] || req.headers?.host;
+  if (host) {
+    const proto = req.headers?.['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https');
+    return `${proto}://${host}`;
+  }
+  return 'http://localhost:3000';
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
@@ -96,7 +110,7 @@ export default async function handler(req, res) {
     return;
   }
 
-  const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
+  const siteUrl = resolveSiteUrl(req);
 
   let session;
   try {
