@@ -109,13 +109,13 @@
   section{position:relative;}
 
   /* ---------- NAV ---------- */
-  header{
+  body > header{
     position:fixed;top:0;left:0;right:0;z-index:100;
     background:rgba(10,10,15,0.86);
     backdrop-filter:blur(10px);
     border-bottom:1px solid var(--line);
   }
-  nav{
+  body > header nav{
     display:flex;align-items:center;justify-content:space-between;
     max-width:1180px;margin:0 auto;padding:12px 24px;
   }
@@ -400,7 +400,7 @@
   .form-msg.show{display:block;}
 
   /* ---------- FOOTER ---------- */
-  footer{padding:44px 0;background:var(--black);border-top:1px solid var(--line);}
+  body > footer{padding:44px 0;background:var(--black);border-top:1px solid var(--line);}
   .footer-grid{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;}
   .footer-brand{display:flex;align-items:center;gap:10px;}
   .footer-brand img{width:34px;height:34px;border-radius:50%;object-fit:cover;}
@@ -782,7 +782,8 @@
     font-family:'Rajdhani',sans-serif;font-size:0.78rem;letter-spacing:0.14em;
     text-transform:uppercase;color:var(--paper-dim);
   }
-  .r-meta{text-align:right;}
+  .r-meta{text-align:right;min-width:0;}
+  .r-head{gap:20px;}
   .r-badge{
     display:inline-block;font-family:'Rajdhani',sans-serif;font-weight:700;
     letter-spacing:0.12em;text-transform:uppercase;font-size:0.7rem;
@@ -807,7 +808,7 @@
   .r-note.bad {background:rgba(255,90,82,0.07);border:1px solid rgba(255,90,82,0.25);color:#f6d3d1;}
 
   .r-cols{
-    display:grid;grid-template-columns:1fr;gap:26px;
+    display:grid;grid-template-columns:1fr;gap:26px;align-items:start;
     margin:28px 0;padding-bottom:26px;border-bottom:1px solid var(--line);
   }
   @media(min-width:640px){.r-cols{grid-template-columns:1fr 1fr;}}
@@ -851,7 +852,7 @@
   /* Un comprobante tiene que poder imprimirse: fondo blanco, tinta negra y sin
      los elementos de navegacion del sitio. */
   @media print{
-    header, footer, .receipt-actions{display:none !important;}
+    body > header, body > footer, .receipt-actions{display:none !important;}
     body{background:#fff !important;color:#000 !important;}
     .receipt-page{padding:0 !important;}
     .receipt{
