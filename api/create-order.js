@@ -57,7 +57,8 @@ export default async function handler(req, res) {
     .in('id', productIds);
 
   if (productsError) {
-    res.status(502).json({ error: 'DB_ERROR' });
+    console.error('[create-order] no se pudieron leer los productos:', productsError);
+    res.status(502).json({ error: 'DB_ERROR', message: `Al leer productos: ${productsError.message}` });
     return;
   }
 
@@ -84,8 +85,10 @@ export default async function handler(req, res) {
     .single();
 
   if (insertError || !order) {
+    // Se devuelve la causa real: un fallo de permisos, uno de esquema y uno de red se
+    // ven identicos con un mensaje generico, y los logs de Vercel no siempre estan a mano.
     console.error('[create-order] no se pudo guardar el pedido:', insertError);
-    res.status(502).json({ error: 'DB_ERROR' });
+    res.status(502).json({ error: 'DB_ERROR', message: `Al guardar el pedido: ${insertError?.message ?? 'sin fila devuelta'}` });
     return;
   }
 
