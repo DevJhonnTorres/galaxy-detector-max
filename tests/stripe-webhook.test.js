@@ -38,6 +38,7 @@ beforeEach(() => {
   buildWebhookEvent.mockReset();
   sendOrderPaidEmail.mockReset();
   rpc.mockReset();
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_prueba';
   rpc.mockResolvedValue({ data: { outcome: 'paid', order: {} }, error: null });
 });
 

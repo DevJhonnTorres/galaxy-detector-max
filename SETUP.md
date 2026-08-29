@@ -25,13 +25,20 @@
 2. Ve a **Developers → API keys** y copia la **Secret key**. Mientras pruebas usa la de
    modo test (empieza con `sk_test_`); al vender de verdad, la de producción (`sk_live_`).
    Va en `STRIPE_SECRET_KEY`. Es secreta: nunca en el repo ni en el navegador.
+**El webhook es opcional para empezar.** Al volver de Stripe, `/api/confirm-checkout`
+le pregunta a Stripe si la sesión quedó pagada y confirma el pedido. Con eso ya puedes
+vender. El webhook cubre el caso en que el cliente cierra la pestaña justo después de
+pagar, así que conviene configurarlo en cuanto puedas:
+
 3. Ve a **Developers → Webhooks → Add endpoint** y registra:
    `https://TU-SITIO.vercel.app/api/stripe-webhook`
 4. Suscribe estos eventos: `checkout.session.completed`,
    `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
    y `checkout.session.expired`.
 5. Copia el **Signing secret** del endpoint (empieza con `whsec_`) a `STRIPE_WEBHOOK_SECRET`.
-   Sin él el webhook rechaza todos los eventos y los pedidos nunca pasan a pagados.
+   Ese secreto lo genera Stripe **al crear el endpoint**: no viene con las claves de la cuenta.
+   Si la variable está vacía, `/api/stripe-webhook` se apaga y los pagos se confirman
+   únicamente al volver del checkout.
 6. Para probar en local: `stripe listen --forward-to localhost:3000/api/stripe-webhook`
    (la CLI te da un `whsec_` propio para desarrollo, distinto al de producción).
 
@@ -49,8 +56,9 @@ Verifica en el Dashboard que tu cuenta tenga COP habilitado como moneda de cobro
 1. Instala Vercel CLI: `npm install -g vercel`.
 2. Desde esta carpeta: `vercel link` (o importa el repo desde el dashboard de Vercel).
 3. Carga las variables de entorno (Settings → Environment Variables, o `vercel env add`):
-   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-   `RESEND_API_KEY`, `NOTIFY_EMAIL_TO`, `SITE_URL`.
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `RESEND_API_KEY`,
+   `NOTIFY_EMAIL_TO`, `SITE_URL`. Añade `STRIPE_WEBHOOK_SECRET` cuando crees el webhook.
+   La clave **publicable** de Stripe (`pk_`) no hace falta: el checkout es por redirección.
 4. Para probar localmente: `vercel dev`.
 5. Para publicar: `vercel --prod`.
 

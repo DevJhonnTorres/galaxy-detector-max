@@ -19,6 +19,20 @@ export async function mountOrderConfirmation(container, storage) {
     container.innerHTML = renderOrderSummary(null);
     return;
   }
+  // Al volver de Stripe se pregunta primero si el pago quedo hecho. Sin esto, un
+  // pedido pagado se veria "pendiente" hasta que llegue el webhook, y si el webhook
+  // no esta configurado, para siempre.
+  try {
+    await fetch('/api/confirm-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: id }),
+    });
+  } catch (err) {
+    // El estado real se lee abajo igual; esto solo adelanta la confirmacion.
+    console.error('[gracias] no se pudo confirmar el pago:', err);
+  }
+
   const response = await fetch(`/api/order-status?id=${encodeURIComponent(id)}`);
   if (!response.ok) {
     container.innerHTML = renderOrderSummary(null);

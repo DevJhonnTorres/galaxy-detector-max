@@ -136,6 +136,7 @@ const validShipping = { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'T
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.SITE_URL = 'https://tienda.example';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_prueba';
 });
 
 describe('integracion create-order -> stripe-webhook', () => {

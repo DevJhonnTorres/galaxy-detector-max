@@ -18,6 +18,14 @@ export default async function handler(req, res) {
     return;
   }
 
+  if (!process.env.STRIPE_WEBHOOK_SECRET) {
+    // El sitio cobra igual sin webhook: /api/confirm-checkout confirma al volver de
+    // Stripe. Mientras no haya secreto, aqui no hay nada que verificar.
+    console.warn('[stripe-webhook] STRIPE_WEBHOOK_SECRET sin configurar; evento ignorado');
+    res.status(503).json({ error: 'WEBHOOK_NOT_CONFIGURED' });
+    return;
+  }
+
   let event;
   try {
     const raw = await leerCuerpoCrudo(req);

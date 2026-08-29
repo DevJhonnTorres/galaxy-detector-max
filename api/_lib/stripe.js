@@ -48,6 +48,11 @@ export async function createCheckoutSession({ orderId, items, customerEmail, suc
   return { id: session.id, url: session.url };
 }
 
+export async function retrieveCheckoutSession(sessionId) {
+  const stripe = getClient();
+  return stripe.checkout.sessions.retrieve(sessionId);
+}
+
 // La firma se verifica contra el cuerpo crudo: cualquier reserializacion del JSON
 // cambia bytes y la invalida.
 export function buildWebhookEvent(rawBody, signature) {
