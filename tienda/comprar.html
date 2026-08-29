@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="base:app_id" content="6a91df84255bdd22354e6258" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comprar Galaxy Detector Max</title>
+<meta name="description" content="Compra tu Galaxy Detector Max con envío incluido. Pago con Mercado Pago o Base Pay.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="subpage">
+
+<header>
+  <nav>
+    <a href="../index.html" class="brand">
+      <img src="../images/logo.jpg" alt="Galaxy Detector Max">
+      <span>GALAXY <em>DETECTOR</em> MAX</span>
+    </a>
+    <div class="navlinks">
+      <a href="../tecnologia.html">Tecnología</a>
+      <a href="../caracteristicas.html">Características</a>
+      <a href="../galeria.html">Galería</a>
+      <a href="../testimonios.html">Testimonios</a>
+      <a href="../contacto.html">Contacto</a>
+    </div>
+    <a class="btn btn-gold nav-cta" href="comprar.html" aria-current="page">Comprar ahora</a>
+  </nav>
+</header>
+
+<section class="buy">
+  <div class="wrap">
+    <span class="eyebrow gold">Pedido</span>
+    <h1>Comprar el <span class="gold-text">Galaxy Detector Max</span></h1>
+    <p class="section-lead">Envío incluido a todo el país. Completa tus datos y elige cómo pagar.</p>
+
+    <div class="buy-grid">
+      <aside class="buy-summary">
+        <div id="resumenProducto" class="buy-card">Cargando producto...</div>
+        <div class="buy-total-box">
+          <div class="buy-qty">
+            <label for="cantidad">Cantidad</label>
+            <input type="number" id="cantidad" name="cantidad" value="1" min="1" step="1">
+          </div>
+          <div class="buy-total">
+            <span>Total</span>
+            <strong id="totalPedido">—</strong>
+          </div>
+          <p class="buy-ship">Envío gratis incluido</p>
+        </div>
+      </aside>
+
+      <form id="checkoutForm" class="buy-form">
+        <h2>Datos de envío</h2>
+        <div class="form-row two">
+          <div>
+            <label>Nombre completo <span class="req">*</span></label>
+            <input type="text" name="nombre" required placeholder="Escribe tu nombre">
+          </div>
+          <div>
+            <label>Teléfono <span class="req">*</span></label>
+            <input type="tel" name="telefono" required placeholder="Ej: 3001234567">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label>Correo electrónico <span class="req">*</span></label>
+            <input type="email" name="correo" required placeholder="tucorreo@ejemplo.com">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label>Dirección de envío <span class="req">*</span></label>
+            <input type="text" name="direccion" required placeholder="Calle, número, barrio">
+          </div>
+        </div>
+        <div class="form-row two">
+          <div>
+            <label>Ciudad <span class="req">*</span></label>
+            <input type="text" name="ciudad" required>
+          </div>
+          <div>
+            <label>Departamento <span class="req">*</span></label>
+            <input type="text" name="departamento" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label>Código postal (opcional)</label>
+            <input type="text" name="codigoPostal">
+          </div>
+        </div>
+
+        <h2 class="buy-pay-title">Cómo quieres pagar</h2>
+        <div class="buy-pay">
+          <button type="submit" class="btn btn-gold" data-method="mercadopago">Pagar con Mercado Pago</button>
+          <button type="submit" class="btn btn-base" data-method="basepay">Pagar con Base Pay (USDC)</button>
+        </div>
+        <p class="checkout-msg"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <img src="../images/logo.jpg" alt="Galaxy Detector Max">
+      <span>GALAXY DETECTOR MAX — TECHNOLOGY OF OTHER WORLD</span>
+    </div>
+    <p class="footer-copy">© 2026 Galaxy Detector Max. Todos los derechos reservados.</p>
+  </div>
+</footer>
+
+<script type="module">
+  import { mountBuy } from '../src/comprar.js';
+
+  mountBuy({
+    summaryEl: document.getElementById('resumenProducto'),
+    form: document.getElementById('checkoutForm'),
+    qtyInput: document.getElementById('cantidad'),
+    totalEl: document.getElementById('totalPedido'),
+  });
+</script>
+</body>
+</html>

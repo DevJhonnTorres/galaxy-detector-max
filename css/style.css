@@ -684,3 +684,67 @@
     padding-bottom:2px;transition:border-color .2s;
   }
   .docs-more a:hover{border-color:var(--gold-1);}
+
+  /* ---------- BOTON WHATSAPP ---------- */
+  .btn-wa{
+    background:#25d366;color:#07200f;
+    box-shadow:0 8px 22px -8px rgba(37,211,102,0.5);
+  }
+  .btn-wa:hover{box-shadow:0 12px 28px -6px rgba(37,211,102,0.65);}
+  .btn-wa svg{width:18px;height:18px;}
+
+  /* Base Pay usa el azul de su marca para que se distinga del boton principal. */
+  .btn-base{background:#0000ff;color:#fff;box-shadow:0 8px 22px -8px rgba(0,0,255,0.5);}
+  .btn-base:hover{box-shadow:0 12px 28px -6px rgba(0,0,255,0.65);}
+
+  /* ---------- PAGINA DE COMPRA ---------- */
+  .buy{padding:132px 0 100px;}
+  .buy h1{margin:10px 0 14px;}
+  .buy-grid{display:grid;grid-template-columns:1fr;gap:30px;margin-top:44px;align-items:start;}
+  @media(min-width:940px){.buy-grid{grid-template-columns:1fr 1.2fr;}}
+
+  /* El resumen sigue a la vista mientras se llena el formulario largo. */
+  @media(min-width:940px){.buy-summary{position:sticky;top:96px;}}
+  .buy-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .buy-img{width:100%;aspect-ratio:4/3;object-fit:cover;}
+  .buy-info{padding:22px 22px 24px;}
+  .buy-info h2{font-size:1.3rem;margin-bottom:10px;}
+  .buy-desc{color:var(--paper-dim);font-size:0.93rem;line-height:1.6;margin-bottom:16px;}
+  .buy-price{
+    font-family:'Orbitron',sans-serif;font-weight:800;font-size:1.6rem;color:var(--gold-1);
+  }
+  .buy-price span{font-size:0.85rem;color:var(--paper-dim);font-weight:600;}
+  .buy-stock{margin-top:8px;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.9rem;color:var(--paper-dim);}
+
+  .buy-total-box{
+    margin-top:16px;padding:22px;border-radius:var(--radius);
+    background:var(--panel);border:1px solid var(--line);
+  }
+  .buy-qty{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;}
+  .buy-qty label{font-family:'Rajdhani',sans-serif;font-weight:600;color:var(--paper);}
+  .buy-qty input{
+    width:88px;background:var(--black);border:1px solid var(--line-strong);
+    border-radius:var(--radius);padding:10px 12px;color:var(--paper);
+    font-family:'Inter',sans-serif;font-size:1rem;text-align:center;
+  }
+  .buy-total{
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    padding-top:18px;border-top:1px solid var(--line);
+  }
+  .buy-total span{font-family:'Rajdhani',sans-serif;font-weight:600;color:var(--paper-dim);}
+  .buy-total strong{font-family:'Orbitron',sans-serif;font-size:1.25rem;color:var(--paper);}
+  .buy-ship{margin-top:10px;font-size:0.85rem;color:var(--gold-1);}
+
+  .buy-form{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:32px 30px;
+  }
+  .buy-form h2{font-size:1.15rem;margin-bottom:20px;}
+  .buy-pay-title{margin-top:32px;padding-top:26px;border-top:1px solid var(--line);}
+  .buy-pay{display:grid;gap:12px;}
+  @media(min-width:520px){.buy-pay{grid-template-columns:1fr 1fr;}}
+  .buy-pay .btn{justify-content:center;}
+  .buy-form .checkout-msg{margin-top:16px;font-size:0.93rem;color:var(--paper-dim);min-height:1.2em;}

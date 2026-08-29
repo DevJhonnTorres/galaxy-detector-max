@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    { "source": "/tienda", "destination": "/tienda/comprar.html", "permanent": true },
+    { "source": "/tienda/", "destination": "/tienda/comprar.html", "permanent": true },
+    { "source": "/tienda/index.html", "destination": "/tienda/comprar.html", "permanent": true },
+    { "source": "/tienda/carrito.html", "destination": "/tienda/comprar.html", "permanent": true },
+    { "source": "/tienda/checkout.html", "destination": "/tienda/comprar.html", "permanent": true }
+  ]
+}

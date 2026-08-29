@@ -1,4 +1,3 @@
-import { getCart } from './cart.js';
 import { payWithBase, waitForConfirmation } from './basePayClient.js';
 
 export function validateCheckoutForm(data) {
@@ -13,7 +12,9 @@ export function validateCheckoutForm(data) {
   return { ok: Object.keys(errors).length === 0, errors };
 }
 
-export function mountCheckoutPage(form, storage) {
+// `getItems` devuelve que se esta comprando, en vez de leerlo de un carrito: con un
+// solo producto en catalogo la compra es directa y no hay carrito que consultar.
+export function mountCheckoutPage(form, { getItems, emptyMessage = 'No hay nada que comprar.' }) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     // Los dos botones envian el mismo formulario; el metodo lo decide cual se pulso.
@@ -27,9 +28,9 @@ export function mountCheckoutPage(form, storage) {
       return;
     }
 
-    const cart = getCart(storage);
-    if (!cart.length) {
-      msg.textContent = 'Tu carrito esta vacio.';
+    const items = getItems();
+    if (!items.length) {
+      msg.textContent = emptyMessage;
       return;
     }
 
@@ -38,7 +39,7 @@ export function mountCheckoutPage(form, storage) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        items: cart.map((it) => ({ productId: it.productId, qty: it.qty })),
+        items: items.map((it) => ({ productId: it.productId, qty: it.qty })),
         customer: { nombre: data.nombre, telefono: data.telefono, correo: data.correo },
         shipping: {
           direccion: data.direccion,
@@ -62,9 +63,6 @@ export function mountCheckoutPage(form, storage) {
       return;
     }
 
-    // El carrito NO se vacia aqui: si el pago se rechaza o el cliente abandona el
-    // checkout, tiene que poder volver e intentar de nuevo. Se vacia en la pagina de
-    // confirmacion, solo cuando el pedido quedo pagado (ver src/orderConfirmation.js).
     const orden = await response.json();
 
     if (paymentMethod === 'basepay') {
@@ -73,6 +71,16 @@ export function mountCheckoutPage(form, storage) {
     }
 
     window.location.href = orden.initPoint;
+  });
+}
+
+export function mountBuyPage(form, product, qtyInput) {
+  mountCheckoutPage(form, {
+    getItems: () => {
+      const qty = Math.max(1, Number(qtyInput?.value) || 1);
+      return [{ productId: product.id, qty }];
+    },
+    emptyMessage: 'No hay unidades disponibles en este momento.',
   });
 }
 
