@@ -41,6 +41,9 @@ export async function mountAdminPanel() {
 
   mountTabs();
 
+  // Los contadores dicen cuanto hay detras de cada pestaña sin tener que abrirla.
+  pintarContadores();
+
   mountOrdersPage(
     document.getElementById('ordersTable'),
     document.getElementById('statusFilter'),
@@ -57,6 +60,23 @@ export async function mountAdminPanel() {
     document.getElementById('productsTable'),
     document.getElementById('productForm'),
   );
+}
+
+async function pintarContadores() {
+  const [pedidos, productos] = await Promise.all([
+    supabase.from('orders').select('id', { count: 'exact', head: true }),
+    supabase.from('products').select('id', { count: 'exact', head: true }),
+  ]);
+
+  const poner = (tab, n) => {
+    if (n === null || n === undefined) return;
+    const el = document.querySelector(`.tab[data-tab="${tab}"]`);
+    if (el && !el.querySelector('.tab-count')) {
+      el.insertAdjacentHTML('beforeend', `<span class="tab-count">${n}</span>`);
+    }
+  };
+  poner('pedidos', pedidos.count);
+  poner('productos', productos.count);
 }
 
 function wireLogin(form) {

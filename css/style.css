@@ -998,19 +998,33 @@
   }
 
   /* ---------- PESTAÑAS DEL PANEL ---------- */
+  /* Con estilo de subrayado se leian como un titulo y no como controles. Ahora son
+     botones con fondo y borde propios: se ve que hay algo en que hacer clic. */
   .tabs{
-    display:flex;gap:4px;margin:26px 0 20px;
-    border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 20px;
+    padding:6px;border-radius:var(--radius);
+    background:var(--panel);border:1px solid var(--line);
   }
   .tab{
-    background:none;border:none;border-bottom:2px solid transparent;
+    flex:1 1 auto;min-width:120px;
+    background:transparent;border:1px solid transparent;border-radius:var(--radius);
     color:var(--paper-dim);cursor:pointer;
-    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.95rem;
-    letter-spacing:0.04em;padding:12px 18px;margin-bottom:-1px;
-    transition:color .18s, border-color .18s;
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.98rem;
+    letter-spacing:0.04em;padding:12px 20px;
+    transition:color .18s, background .18s, border-color .18s;
   }
-  .tab:hover{color:var(--paper);}
-  .tab[aria-selected="true"]{color:var(--gold-1);border-bottom-color:var(--gold-1);}
+  .tab:hover{color:var(--paper);background:var(--panel-2);}
+  .tab[aria-selected="true"]{
+    color:#12121a;
+    background:linear-gradient(180deg,var(--gold-1),var(--gold-2));
+    border-color:transparent;
+    box-shadow:0 6px 18px -8px rgba(255,209,102,0.5);
+  }
+  .tab-count{
+    display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;
+    font-size:0.78rem;background:rgba(255,255,255,0.1);
+  }
+  .tab[aria-selected="true"] .tab-count{background:rgba(0,0,0,0.18);}
 
   /* ---------- INGRESO ---------- */
   .login-wrap{max-width:440px;}
