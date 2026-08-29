@@ -12,14 +12,23 @@ export default async function handler(req, res) {
     return;
   }
 
-  const supabase = getSupabaseAdmin();
+  let supabase;
+  try {
+    supabase = getSupabaseAdmin();
+  } catch (err) {
+    console.error('[order-status] configuracion incompleta:', err);
+    res.status(503).json({ error: 'CONFIG_MISSING', message: err.message });
+    return;
+  }
+
   const { data, error } = await supabase
     .from('orders')
-    .select('id, status, items, total, customer')
+    .select('id, status, items, total, customer, shipping, created_at')
     .eq('id', id)
     .maybeSingle();
 
   if (error) {
+    console.error('[order-status] error al leer el pedido:', error);
     res.status(502).json({ error: 'DB_ERROR' });
     return;
   }
@@ -28,12 +37,18 @@ export default async function handler(req, res) {
     return;
   }
 
-  // Solo el nombre: el resto de los datos del cliente no son publicos.
+  // El recibo necesita los datos de envio y contacto del comprador, asi que esta
+  // respuesta devuelve mas que antes. Quien tenga el uuid del pedido ve sus propios
+  // datos: el id es un token de capacidad no adivinable (122 bits de azar) y no se
+  // puede enumerar. Es el mismo modelo que un enlace de recibo por correo, pero
+  // implica que el enlace es sensible y no debe compartirse.
   res.status(200).json({
     orderId: data.id,
     status: data.status,
     items: data.items,
     total: data.total,
-    customer: { nombre: data.customer?.nombre },
+    customer: data.customer,
+    shipping: data.shipping,
+    createdAt: data.created_at,
   });
 }

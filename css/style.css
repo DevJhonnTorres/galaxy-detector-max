@@ -750,3 +750,116 @@
   .buy-form .checkout-msg{margin-top:16px;font-size:0.93rem;color:var(--paper-dim);min-height:1.2em;}
 
   .buy-pay-note{font-size:0.88rem;color:var(--paper-dim);margin-bottom:16px;line-height:1.6;}
+
+  /* ---------- RECIBO ---------- */
+  .receipt-page{padding:132px 0 90px;}
+  .receipt-slot{max-width:760px;margin:0 auto;}
+  .fail-title{max-width:760px;margin:0 auto 12px;}
+  .receipt-page .section-lead{max-width:760px;margin:0 auto 30px;}
+
+  .receipt{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:38px 36px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.45), 0 24px 60px -30px rgba(0,0,0,0.8);
+  }
+  .receipt-empty{
+    max-width:760px;margin:0 auto;text-align:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:48px 32px;
+  }
+  .receipt-empty p{color:var(--paper-dim);margin-top:12px;}
+
+  .r-head{
+    display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:flex-start;
+    padding-bottom:26px;border-bottom:1px solid var(--line);
+  }
+  .r-brand{display:flex;align-items:center;gap:12px;}
+  .r-brand img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--gold-2);}
+  .r-brand strong{
+    display:block;font-family:'Orbitron',sans-serif;font-weight:800;font-size:0.95rem;
+    letter-spacing:0.02em;color:var(--paper);
+  }
+  .r-brand span{
+    font-family:'Rajdhani',sans-serif;font-size:0.78rem;letter-spacing:0.14em;
+    text-transform:uppercase;color:var(--paper-dim);
+  }
+  .r-meta{text-align:right;}
+  .r-badge{
+    display:inline-block;font-family:'Rajdhani',sans-serif;font-weight:700;
+    letter-spacing:0.12em;text-transform:uppercase;font-size:0.7rem;
+    padding:5px 12px;border-radius:999px;margin-bottom:10px;
+  }
+  .r-badge.ok  {color:#5ce08a;background:rgba(92,224,138,0.1);border:1px solid rgba(92,224,138,0.3);}
+  .r-badge.wait{color:var(--gold-1);background:rgba(255,209,102,0.1);border:1px solid rgba(255,209,102,0.3);}
+  .r-badge.bad {color:var(--red);background:rgba(255,90,82,0.1);border:1px solid rgba(255,90,82,0.3);}
+  .r-ref span{
+    display:block;font-family:'Rajdhani',sans-serif;font-size:0.75rem;
+    letter-spacing:0.14em;text-transform:uppercase;color:var(--paper-dim);
+  }
+  .r-ref strong{font-family:'Orbitron',sans-serif;font-size:1.1rem;color:var(--paper);}
+  .r-date{margin-top:4px;font-size:0.82rem;color:var(--paper-dim);}
+
+  .r-note{
+    margin-top:22px;padding:14px 18px;border-radius:var(--radius);
+    font-size:0.92rem;line-height:1.6;
+  }
+  .r-note.ok  {background:rgba(92,224,138,0.07);border:1px solid rgba(92,224,138,0.22);color:#cfeedb;}
+  .r-note.wait{background:rgba(255,209,102,0.07);border:1px solid rgba(255,209,102,0.22);color:#f0e3c4;}
+  .r-note.bad {background:rgba(255,90,82,0.07);border:1px solid rgba(255,90,82,0.25);color:#f6d3d1;}
+
+  .r-cols{
+    display:grid;grid-template-columns:1fr;gap:26px;
+    margin:28px 0;padding-bottom:26px;border-bottom:1px solid var(--line);
+  }
+  @media(min-width:640px){.r-cols{grid-template-columns:1fr 1fr;}}
+  .r-cols h3{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.78rem;
+    letter-spacing:0.16em;text-transform:uppercase;color:var(--gold-1);margin-bottom:10px;
+  }
+  .r-cols p{color:var(--paper-dim);line-height:1.7;font-size:0.94rem;}
+  .r-cols strong{color:var(--paper);}
+
+  .r-table{width:100%;border-collapse:collapse;}
+  .r-table th{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.75rem;
+    letter-spacing:0.14em;text-transform:uppercase;color:var(--paper-dim);
+    text-align:left;padding-bottom:12px;border-bottom:1px solid var(--line);
+  }
+  .r-table td{padding:16px 0;border-bottom:1px solid var(--line);vertical-align:top;}
+  .r-qty{text-align:center;width:70px;}
+  .r-amount{text-align:right;width:140px;white-space:nowrap;}
+  .r-item-name{display:block;color:var(--paper);font-weight:600;}
+  .r-item-unit{display:block;margin-top:3px;font-size:0.84rem;color:var(--paper-dim);}
+  .r-table tfoot td{
+    padding:12px 0;border-bottom:none;color:var(--paper-dim);font-size:0.94rem;
+  }
+  .r-table tfoot tr:first-child td{padding-top:18px;}
+  .r-free{color:var(--gold-1);}
+  .r-table tfoot tr.r-total td{
+    padding-top:16px;border-top:1px solid var(--line);
+    font-family:'Orbitron',sans-serif;font-size:1.05rem;color:var(--paper);
+  }
+
+  .r-foot{margin-top:28px;padding-top:22px;border-top:1px solid var(--line);}
+  .r-foot p{font-size:0.88rem;color:var(--paper-dim);line-height:1.7;}
+  .r-foot strong{color:var(--paper);}
+
+  .receipt-actions{
+    display:flex;flex-wrap:wrap;gap:12px;justify-content:center;
+    max-width:760px;margin:30px auto 0;
+  }
+
+  /* Un comprobante tiene que poder imprimirse: fondo blanco, tinta negra y sin
+     los elementos de navegacion del sitio. */
+  @media print{
+    header, footer, .receipt-actions{display:none !important;}
+    body{background:#fff !important;color:#000 !important;}
+    .receipt-page{padding:0 !important;}
+    .receipt{
+      background:#fff !important;border:1px solid #ccc !important;
+      box-shadow:none !important;padding:24px !important;
+    }
+    .receipt *{color:#000 !important;}
+    .r-cols h3, .r-free{color:#6b5200 !important;}
+    .r-note, .r-badge{border:1px solid #999 !important;background:#f5f5f5 !important;}
+    .r-table th, .r-table td, .r-cols, .r-head, .r-foot{border-color:#ddd !important;}
+  }

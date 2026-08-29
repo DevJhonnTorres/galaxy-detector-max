@@ -66,13 +66,18 @@ describe('GET /api/order-status', () => {
     expect(res.statusCode).toBe(502);
   });
 
-  it('devuelve el resumen del pedido, exponiendo solo el nombre del cliente', async () => {
+  // El recibo necesita contacto y envio. Quien tenga el uuid del pedido ve sus
+  // propios datos: es un token de capacidad no adivinable, el mismo modelo que un
+  // enlace de recibo enviado por correo.
+  it('devuelve el pedido completo para el recibo', async () => {
     const row = {
       id: 'order-1',
       status: 'paid',
       items: [{ productId: 'p1', name: 'GDM', price: 1000, qty: 1 }],
       total: 1000,
       customer: { nombre: 'Ana', telefono: '300', correo: 'ana@example.com' },
+      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
+      created_at: '2026-08-29T10:00:00Z',
     };
     const { client, from } = makeSupabase({ data: row, error: null });
     mockGetSupabaseAdmin.mockReturnValue(client);
@@ -87,7 +92,9 @@ describe('GET /api/order-status', () => {
       status: 'paid',
       items: row.items,
       total: 1000,
-      customer: { nombre: 'Ana' },
+      customer: row.customer,
+      shipping: row.shipping,
+      createdAt: '2026-08-29T10:00:00Z',
     });
   });
 });

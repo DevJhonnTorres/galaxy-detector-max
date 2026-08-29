@@ -8,28 +8,53 @@ describe('renderOrderSummary', () => {
     expect(renderOrderSummary(null)).toContain('No encontramos tu pedido');
   });
 
-  it('muestra el resumen del pedido pagado', () => {
+  it('muestra contacto, envio, articulos y total del pedido pagado', () => {
     const html = renderOrderSummary({
-      orderId: 'order-1',
+      orderId: '11111111-2222-3333-4444-abcdef123456',
       status: 'paid',
-      items: [{ name: 'GDM', qty: 1 }],
+      createdAt: '2026-08-29T10:00:00Z',
+      items: [{ name: 'GDM', qty: 2, price: 1250000 }],
       total: 2500000,
-      customer: { nombre: 'Ana' },
+      customer: { nombre: 'Ana', correo: 'ana@example.com', telefono: '3001234567' },
+      shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima', pais: 'Colombia' },
     });
     expect(html).toContain('Ana');
-    expect(html).toContain('paid');
+    expect(html).toContain('ana@example.com');
+    expect(html).toContain('3001234567');
+    expect(html).toContain('Calle 1');
+    expect(html).toContain('Ibague');
+    expect(html).toContain('Pagado');
     expect(html).toContain('2.500.000');
+    // Importe de linea: 2 x 1.250.000
+    expect(html).toContain('$2.500.000');
   });
 
-  it('usa un encabezado neutral, valido tambien en la pagina de pago fallido', () => {
+  it('traduce el estado en vez de mostrar el valor tecnico', () => {
     const html = renderOrderSummary({
-      status: 'rejected',
-      items: [],
-      total: 1000,
-      customer: { nombre: 'Ana' },
+      orderId: 'order-1', status: 'rejected', items: [], total: 1000,
+      customer: { nombre: 'Ana' }, shipping: {},
     });
-    expect(html).not.toContain('Gracias por tu compra');
-    expect(html).toContain('Pedido de Ana');
+    expect(html).toContain('Pago rechazado');
+    expect(html).not.toContain('>rejected<');
+  });
+
+  it('no revienta si faltan envio, contacto o fecha', () => {
+    const html = renderOrderSummary({ orderId: 'order-1', status: 'pending', items: [], total: 0 });
+    expect(html).toContain('Sin direccion registrada');
+    expect(html).toContain('Pendiente de pago');
+  });
+
+  it('escapa los datos del cliente (XSS)', () => {
+    const html = renderOrderSummary({
+      orderId: 'order-1', status: 'paid', items: [{ name: '<script>alert(1)</script>', qty: 1, price: 10 }],
+      total: 10,
+      customer: { nombre: '<img src=x onerror=alert(1)>' },
+      shipping: { direccion: '<b>Calle</b>' },
+    });
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).not.toContain('<b>Calle</b>');
+    expect(html).toContain('&lt;script&gt;');
   });
 });
 
@@ -60,7 +85,7 @@ describe('mountOrderConfirmation', () => {
 
     await mountOrderConfirmation(container, storage);
 
-    expect(container.innerHTML).toContain('paid');
+    expect(container.innerHTML).toContain('Pagado');
     expect(getCart(storage)).toEqual([]);
   });
 
