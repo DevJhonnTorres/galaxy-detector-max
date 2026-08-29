@@ -1,5 +1,5 @@
 import { buildOrderFromCart } from './_lib/orderPricing.js';
-import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
+import { getSupabaseAdmin, describeServiceRoleKey } from './_lib/supabaseAdmin.js';
 import { createCheckoutSession } from './_lib/stripe.js';
 
 const MAX_FIELD_LENGTH = 200;
@@ -58,7 +58,11 @@ export default async function handler(req, res) {
 
   if (productsError) {
     console.error('[create-order] no se pudieron leer los productos:', productsError);
-    res.status(502).json({ error: 'DB_ERROR', message: `Al leer productos: ${productsError.message}` });
+    res.status(502).json({
+      error: 'DB_ERROR',
+      message: `Al leer productos: ${productsError.message}`,
+      claveCargada: describeServiceRoleKey(),
+    });
     return;
   }
 
