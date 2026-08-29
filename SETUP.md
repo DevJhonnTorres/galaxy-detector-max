@@ -20,39 +20,42 @@
    - **service_role key** -> va en la variable de entorno `SUPABASE_SERVICE_ROLE_KEY` de Vercel.
      Esta SI es secreta: salta todas las politicas. Nunca la pongas en el repo.
 
-## 2. Mercado Pago
-1. Crea una cuenta en https://www.mercadopago.com.co/developers.
-2. En "Tus integraciones", crea una aplicación y copia el **Access Token de prueba** primero.
-3. Úsalo como `MP_ACCESS_TOKEN` en Vercel mientras pruebas con tarjetas de prueba de sandbox.
-4. Cuando todo funcione, repite con el Access Token de **producción**.
+## 2. Stripe (pasarela de pago)
+1. Crea una cuenta en https://dashboard.stripe.com y completa los datos del negocio.
+2. Ve a **Developers → API keys** y copia la **Secret key**. Mientras pruebas usa la de
+   modo test (empieza con `sk_test_`); al vender de verdad, la de producción (`sk_live_`).
+   Va en `STRIPE_SECRET_KEY`. Es secreta: nunca en el repo ni en el navegador.
+3. Ve a **Developers → Webhooks → Add endpoint** y registra:
+   `https://TU-SITIO.vercel.app/api/stripe-webhook`
+4. Suscribe estos eventos: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
+   y `checkout.session.expired`.
+5. Copia el **Signing secret** del endpoint (empieza con `whsec_`) a `STRIPE_WEBHOOK_SECRET`.
+   Sin él el webhook rechaza todos los eventos y los pedidos nunca pasan a pagados.
+6. Para probar en local: `stripe listen --forward-to localhost:3000/api/stripe-webhook`
+   (la CLI te da un `whsec_` propio para desarrollo, distinto al de producción).
 
-## 3. Base Pay (pago en USDC sobre la red Base)
-No hay cuenta que crear ni comisión de pasarela: los USDC llegan directo a una dirección tuya.
-1. Consigue una dirección que reciba USDC en la red **Base**. Sirve una wallet de Coinbase, una
-   Base Account (https://base.app) o cualquier wallet compatible. Copia la dirección `0x...`.
-2. Ponla en `BASE_PAY_RECIPIENT`.
-3. Deja `BASE_PAY_TESTNET=true` mientras pruebas: cobra en Base Sepolia, con USDC de prueba que
-   consigues gratis en un faucet. Solo `BASE_PAY_TESTNET=false` cobra dinero real.
-4. Pon `USD_COP_RATE` con los pesos que vale un dólar (ej. `4000`). El servidor convierte el total
-   del carrito a USDC con esa tasa y **congela el monto en el pedido**, así que el cliente paga lo
-   que se le cotizó aunque la tasa cambie después. Actualízala a mano cuando se mueva el cambio.
+**Nota sobre la moneda:** los cobros salen en COP. Stripe trata el peso colombiano como
+moneda de dos decimales, así que el código multiplica el precio por 100 antes de enviarlo.
+Verifica en el Dashboard que tu cuenta tenga COP habilitado como moneda de cobro.
 
-## 4. Resend (correo de notificación)
+## 3. Resend (correo de notificación)
 1. Crea una cuenta gratis en https://resend.com.
 2. Copia tu API key a `RESEND_API_KEY`.
 3. Mientras no verifiques un dominio propio en Resend, los correos salen desde `onboarding@resend.dev`
    (funciona igual, solo cambia el remitente).
 
-## 5. Vercel (hosting + backend)
+## 4. Vercel (hosting + backend)
 1. Instala Vercel CLI: `npm install -g vercel`.
 2. Desde esta carpeta: `vercel link` (o importa el repo desde el dashboard de Vercel).
 3. Carga las variables de entorno (Settings → Environment Variables, o `vercel env add`):
-   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MP_ACCESS_TOKEN`, `RESEND_API_KEY`, `NOTIFY_EMAIL_TO`, `SITE_URL`,
-   `BASE_PAY_RECIPIENT`, `BASE_PAY_TESTNET`, `USD_COP_RATE`.
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+   `RESEND_API_KEY`, `NOTIFY_EMAIL_TO`, `SITE_URL`.
 4. Para probar localmente: `vercel dev`.
 5. Para publicar: `vercel --prod`.
 
-## 6. Antes de vender de verdad
+## 5. Antes de vender de verdad
 Sigue el checklist de QA en `docs/superpowers/plans/2026-08-27-ecommerce-mercadopago.md` (Task 21)
-usando las credenciales de **prueba** de Mercado Pago. Solo cuando todo el flujo funcione de punta a
-punta, cambia `MP_ACCESS_TOKEN` a producción.
+usando las claves de **modo test** de Stripe y sus tarjetas de prueba (`4242 4242 4242 4242`).
+Solo cuando todo el flujo funcione de punta a punta, cambia a las claves `sk_live_` y registra
+el webhook de producción.

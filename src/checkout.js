@@ -1,5 +1,3 @@
-import { payWithBase, waitForConfirmation } from './basePayClient.js';
-
 export function validateCheckoutForm(data) {
   const errors = {};
   if (!data.nombre?.trim()) errors.nombre = 'El nombre es obligatorio';
@@ -15,10 +13,10 @@ export function validateCheckoutForm(data) {
 // `getItems` devuelve que se esta comprando, en vez de leerlo de un carrito: con un
 // solo producto en catalogo la compra es directa y no hay carrito que consultar.
 export function mountCheckoutPage(form, { getItems, emptyMessage = 'No hay nada que comprar.' }) {
+  const submitButtons = form.querySelectorAll('button[type="submit"]');
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    // Los dos botones envian el mismo formulario; el metodo lo decide cual se pulso.
-    const paymentMethod = event.submitter?.dataset.method === 'basepay' ? 'basepay' : 'mercadopago';
     const data = Object.fromEntries(new FormData(form).entries());
     const { ok, errors } = validateCheckoutForm(data);
 
@@ -34,27 +32,38 @@ export function mountCheckoutPage(form, { getItems, emptyMessage = 'No hay nada 
       return;
     }
 
+    // Bloquear el boton evita el doble clic que crearia dos pedidos por una compra.
+    submitButtons.forEach((b) => { b.disabled = true; });
     msg.textContent = 'Procesando pedido...';
-    const response = await fetch('/api/create-order', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        items: items.map((it) => ({ productId: it.productId, qty: it.qty })),
-        customer: { nombre: data.nombre, telefono: data.telefono, correo: data.correo },
-        shipping: {
-          direccion: data.direccion,
-          ciudad: data.ciudad,
-          departamento: data.departamento,
-          codigoPostal: data.codigoPostal || '',
-          pais: 'Colombia',
-        },
-        paymentMethod,
-      }),
-    });
+
+    let response;
+    try {
+      response = await fetch('/api/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: items.map((it) => ({ productId: it.productId, qty: it.qty })),
+          customer: { nombre: data.nombre, telefono: data.telefono, correo: data.correo },
+          shipping: {
+            direccion: data.direccion,
+            ciudad: data.ciudad,
+            departamento: data.departamento,
+            codigoPostal: data.codigoPostal || '',
+            pais: 'Colombia',
+          },
+        }),
+      });
+    } catch (err) {
+      submitButtons.forEach((b) => { b.disabled = false; });
+      msg.textContent = 'No pudimos conectar con el servidor. Revisa tu conexion e intenta de nuevo.';
+      console.error('[checkout] fallo de red:', err);
+      return;
+    }
 
     if (!response.ok) {
       // Mostrar el motivo real: un carrito invalido, una falla de configuracion y una
       // caida de la pasarela se ven identicos con un mensaje generico.
+      submitButtons.forEach((b) => { b.disabled = false; });
       const detalle = await response.json().catch(() => ({}));
       msg.textContent = detalle.message
         ? `No pudimos procesar tu pedido: ${detalle.message}`
@@ -63,14 +72,9 @@ export function mountCheckoutPage(form, { getItems, emptyMessage = 'No hay nada 
       return;
     }
 
-    const orden = await response.json();
-
-    if (paymentMethod === 'basepay') {
-      await pagarConBase(orden, msg);
-      return;
-    }
-
-    window.location.href = orden.initPoint;
+    const { checkoutUrl } = await response.json();
+    msg.textContent = 'Abriendo la pasarela de pago...';
+    window.location.href = checkoutUrl;
   });
 }
 
@@ -82,35 +86,4 @@ export function mountBuyPage(form, product, qtyInput) {
     },
     emptyMessage: 'No hay unidades disponibles en este momento.',
   });
-}
-
-async function pagarConBase({ orderId, usdcAmount, recipient, testnet }, msg) {
-  let txId;
-  try {
-    msg.textContent = `Abriendo Base Pay por ${usdcAmount} USDC...`;
-    txId = await payWithBase({ amount: usdcAmount, to: recipient, testnet });
-  } catch (err) {
-    // Cancelar en la billetera es lo mas comun aqui, y no es un fallo del pedido.
-    msg.textContent = 'El pago con Base Pay no se completo. Puedes intentarlo de nuevo.';
-    console.error('[checkout] Base Pay:', err);
-    return;
-  }
-
-  msg.textContent = 'Confirmando el pago en la red Base...';
-  const result = await waitForConfirmation({ orderId, txId });
-
-  if (result.status === 'paid') {
-    window.location.href = `/tienda/gracias.html?id=${orderId}`;
-    return;
-  }
-  if (result.status === 'pending') {
-    // La transaccion sigue viva: la pagina de estado es la fuente de verdad.
-    window.location.href = `/tienda/gracias.html?id=${orderId}`;
-    return;
-  }
-
-  msg.textContent = result.message
-    ? `El pago no se pudo confirmar: ${result.message}`
-    : 'El pago no se pudo confirmar. Escribenos con el numero de tu pedido.';
-  console.error('[checkout] Base Pay sin confirmar:', result, 'pedido:', orderId);
 }

@@ -2,13 +2,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockGetSupabaseAdmin = vi.fn();
-const mockCreatePreference = vi.fn();
+const mockCreateCheckoutSession = vi.fn();
 
 vi.mock('../api/_lib/supabaseAdmin.js', () => ({
   getSupabaseAdmin: (...args) => mockGetSupabaseAdmin(...args),
 }));
-vi.mock('../api/_lib/mercadopago.js', () => ({
-  createPreference: (...args) => mockCreatePreference(...args),
+vi.mock('../api/_lib/stripe.js', () => ({
+  createCheckoutSession: (...args) => mockCreateCheckoutSession(...args),
 }));
 
 function makeReqRes(body, method = 'POST') {
@@ -110,13 +110,13 @@ describe('POST /api/create-order', () => {
     expect(res.body.error).toBe('INVALID_SHIPPING');
   });
 
-  it('crea el pedido y la preferencia en el camino feliz', async () => {
+  it('crea el pedido y la sesion de pago en el camino feliz', async () => {
     const { client, inserted, updates } = makeSupabase({
       productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
       insertResult: { data: { id: 'order-1' }, error: null },
     });
     mockGetSupabaseAdmin.mockReturnValue(client);
-    mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
+    mockCreateCheckoutSession.mockResolvedValue({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
@@ -127,9 +127,9 @@ describe('POST /api/create-order', () => {
     await handler(req, res);
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ orderId: 'order-1', initPoint: 'https://mp.example/pay' });
+    expect(res.body).toEqual({ orderId: 'order-1', checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_1' });
     expect(inserted[0]).toMatchObject({ status: 'pending', total: 1000 });
-    expect(updates[0]).toMatchObject({ mp_preference_id: 'pref-1' });
+    expect(updates[0]).toMatchObject({ checkout_session_id: 'cs_test_1' });
   });
 
   it('el total se calcula con el precio de la base, ignorando lo que mande el cliente', async () => {
@@ -138,7 +138,7 @@ describe('POST /api/create-order', () => {
       insertResult: { data: { id: 'order-1' }, error: null },
     });
     mockGetSupabaseAdmin.mockReturnValue(client);
-    mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
+    mockCreateCheckoutSession.mockResolvedValue({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
@@ -189,13 +189,13 @@ describe('POST /api/create-order', () => {
     expect(res.body.error).toBe('DB_ERROR');
   });
 
-  it('marca el pedido como failed si Mercado Pago falla', async () => {
+  it('marca el pedido como failed si Stripe falla', async () => {
     const { client, updates } = makeSupabase({
       productRows: [{ id: 'p1', name: 'GDM', price: 1000, stock: 5, active: true }],
       insertResult: { data: { id: 'order-2' }, error: null },
     });
     mockGetSupabaseAdmin.mockReturnValue(client);
-    mockCreatePreference.mockRejectedValue(new Error('MP caido'));
+    mockCreateCheckoutSession.mockRejectedValue(new Error('Stripe caido'));
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({
@@ -206,7 +206,7 @@ describe('POST /api/create-order', () => {
     await handler(req, res);
 
     expect(res.statusCode).toBe(502);
-    expect(res.body.error).toBe('MP_PREFERENCE_FAILED');
+    expect(res.body.error).toBe('STRIPE_SESSION_FAILED');
     expect(updates[0]).toMatchObject({ status: 'failed' });
   });
 
@@ -216,7 +216,7 @@ describe('POST /api/create-order', () => {
       insertResult: { data: { id: 'order-1' }, error: null },
     });
     mockGetSupabaseAdmin.mockReturnValue(client);
-    mockCreatePreference.mockResolvedValue({ id: 'pref-1', initPoint: 'https://mp.example/pay' });
+    mockCreateCheckoutSession.mockResolvedValue({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
 
     const { default: handler } = await import('../api/create-order.js');
     const { req, res } = makeReqRes({

@@ -11,10 +11,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@base-org/account": "^2.5.10",
     "@supabase/supabase-js": "^2.45.0",
-    "mercadopago": "^2.0.15",
-    "resend": "^3.5.0"
+    "resend": "^3.5.0",
+    "stripe": "^22.6.0"
   },
   "devDependencies": {
     "vitest": "^2.0.5"

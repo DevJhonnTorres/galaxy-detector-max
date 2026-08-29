@@ -1,10 +1,7 @@
 import { buildOrderFromCart } from './_lib/orderPricing.js';
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
-import { createPreference } from './_lib/mercadopago.js';
-import { copToUsdc } from './_lib/currency.js';
-import { getBasePayConfig } from './_lib/basePay.js';
+import { createCheckoutSession } from './_lib/stripe.js';
 
-const PAYMENT_METHODS = ['mercadopago', 'basepay'];
 const MAX_FIELD_LENGTH = 200;
 const CUSTOMER_FIELDS = ['nombre', 'telefono', 'correo'];
 const SHIPPING_FIELDS = ['direccion', 'ciudad', 'departamento', 'codigoPostal', 'pais'];
@@ -26,12 +23,8 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { items, customer, shipping, paymentMethod = 'mercadopago' } = req.body || {};
+  const { items, customer, shipping } = req.body || {};
 
-  if (!PAYMENT_METHODS.includes(paymentMethod)) {
-    res.status(400).json({ error: 'INVALID_PAYMENT_METHOD', message: 'Metodo de pago no soportado' });
-    return;
-  }
   if (!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: 'EMPTY_CART', message: 'El carrito esta vacio' });
     return;
@@ -77,24 +70,6 @@ export default async function handler(req, res) {
     return;
   }
 
-  // La cotizacion en USDC se calcula aqui, con la tasa del servidor, y se guarda con el
-  // pedido: es el unico monto contra el que se validara el pago mas adelante.
-  let usdcAmount = null;
-  let basePayRecipient = null;
-  let basePayTestnet = null;
-  if (paymentMethod === 'basepay') {
-    try {
-      const config = getBasePayConfig();
-      basePayRecipient = config.recipient;
-      basePayTestnet = config.testnet;
-      usdcAmount = copToUsdc(priced.total);
-    } catch (err) {
-      console.error('[create-order] Base Pay mal configurado:', err);
-      res.status(503).json({ error: 'CONFIG_MISSING', message: err.message });
-      return;
-    }
-  }
-
   const { data: order, error: insertError } = await supabase
     .from('orders')
     .insert({
@@ -103,44 +78,30 @@ export default async function handler(req, res) {
       shipping: pickFields(shipping, SHIPPING_FIELDS),
       total: priced.total,
       status: 'pending',
-      payment_method: paymentMethod,
-      usdc_amount: usdcAmount,
+      payment_method: 'stripe',
     })
     .select()
     .single();
 
   if (insertError || !order) {
+    console.error('[create-order] no se pudo guardar el pedido:', insertError);
     res.status(502).json({ error: 'DB_ERROR' });
-    return;
-  }
-
-  // Base Pay no redirige a ninguna pasarela: el navegador firma la transferencia de
-  // USDC con estos datos y despues llama a /api/confirm-base-payment.
-  if (paymentMethod === 'basepay') {
-    res.status(200).json({
-      orderId: order.id,
-      usdcAmount,
-      recipient: basePayRecipient,
-      testnet: basePayTestnet,
-    });
     return;
   }
 
   const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
 
-  let preference;
+  let session;
   try {
-    preference = await createPreference({
+    session = await createCheckoutSession({
       orderId: order.id,
       items: priced.items,
-      backUrls: {
-        success: `${siteUrl}/tienda/gracias.html?id=${order.id}`,
-        failure: `${siteUrl}/tienda/pago-fallido.html?id=${order.id}`,
-        pending: `${siteUrl}/tienda/gracias.html?id=${order.id}`,
-      },
-      notificationUrl: `${siteUrl}/api/mp-webhook`,
+      customerEmail: customer.correo,
+      successUrl: `${siteUrl}/tienda/gracias.html?id=${order.id}`,
+      cancelUrl: `${siteUrl}/tienda/pago-fallido.html?id=${order.id}`,
     });
   } catch (err) {
+    console.error('[create-order] Stripe rechazo la sesion:', err);
     // Best effort: si tampoco se puede marcar como fallido, igual hay que
     // responder al cliente en vez de dejar la peticion colgada.
     try {
@@ -151,14 +112,14 @@ export default async function handler(req, res) {
     } catch (updateErr) {
       // ignorado a proposito
     }
-    res.status(502).json({ error: 'MP_PREFERENCE_FAILED' });
+    res.status(502).json({ error: 'STRIPE_SESSION_FAILED', message: 'No pudimos abrir la pasarela de pago' });
     return;
   }
 
   await supabase
     .from('orders')
-    .update({ mp_preference_id: preference.id, updated_at: new Date().toISOString() })
+    .update({ checkout_session_id: session.id, updated_at: new Date().toISOString() })
     .eq('id', order.id);
 
-  res.status(200).json({ orderId: order.id, initPoint: preference.initPoint });
+  res.status(200).json({ orderId: order.id, checkoutUrl: session.url });
 }

@@ -1,20 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockGetSupabaseAdmin = vi.fn();
-const mockCreatePreference = vi.fn(async () => ({ id: 'pref-1', initPoint: 'https://mp.example/pay' }));
-const mockGetPayment = vi.fn();
+const mockCreateCheckoutSession = vi.fn(async () => ({ id: 'cs_1', url: 'https://checkout.stripe.com/c/pay/cs_1' }));
+const mockBuildWebhookEvent = vi.fn();
 const mockSendEmail = vi.fn(async () => {});
 
 vi.mock('../api/_lib/supabaseAdmin.js', () => ({
   getSupabaseAdmin: (...args) => mockGetSupabaseAdmin(...args),
 }));
-vi.mock('../api/_lib/mercadopago.js', () => ({
-  createPreference: (...args) => mockCreatePreference(...args),
-  getPayment: (...args) => mockGetPayment(...args),
+vi.mock('../api/_lib/stripe.js', () => ({
+  createCheckoutSession: (...args) => mockCreateCheckoutSession(...args),
+  buildWebhookEvent: (...args) => mockBuildWebhookEvent(...args),
 }));
 vi.mock('../api/_lib/resend.js', () => ({
   sendOrderPaidEmail: (...args) => mockSendEmail(...args),
 }));
+
+// El webhook de Stripe lee el cuerpo crudo del stream para verificar la firma, asi
+// que la peticion falsa tiene que ser iterable, no un objeto ya parseado.
+function makeWebhookReq(evento) {
+  const cuerpo = Buffer.from(JSON.stringify(evento));
+  mockBuildWebhookEvent.mockReturnValue(evento);
+  return {
+    method: 'POST',
+    headers: { 'stripe-signature': 't=1,v1=firma-de-prueba' },
+    async *[Symbol.asyncIterator]() { yield cuerpo; },
+  };
+}
+
+function sesionPagada(orderId, paymentIntent = 'pi_1') {
+  return {
+    type: 'checkout.session.completed',
+    data: { object: { id: 'cs_1', payment_status: 'paid', payment_intent: paymentIntent, metadata: { orderId } } },
+  };
+}
 
 function makeRes() {
   return {
@@ -119,7 +138,7 @@ beforeEach(() => {
   process.env.SITE_URL = 'https://tienda.example';
 });
 
-describe('integracion create-order -> mp-webhook', () => {
+describe('integracion create-order -> stripe-webhook', () => {
   it('crea un pedido de 2 productos y lo confirma descontando el stock de ambos', async () => {
     const { client, store } = createFakeSupabase([
       { id: 'p1', name: 'Galaxy Detector Max', price: 2500000, stock: 5, active: true },
@@ -143,11 +162,9 @@ describe('integracion create-order -> mp-webhook', () => {
     expect(store.orders.get(orderId).status).toBe('pending');
     expect(store.orders.get(orderId).total).toBe(5300000);
 
-    mockGetPayment.mockResolvedValue({ status: 'approved', external_reference: orderId });
-
-    const { default: webhook } = await import('../api/mp-webhook.js');
+    const { default: webhook } = await import('../api/stripe-webhook.js');
     const hookRes = makeRes();
-    await webhook({ method: 'POST', body: { type: 'payment', data: { id: 'pay-1' } }, query: {} }, hookRes);
+    await webhook(makeWebhookReq(sesionPagada(orderId)), hookRes);
 
     expect(hookRes.statusCode).toBe(200);
     expect(store.orders.get(orderId).status).toBe('paid');
@@ -174,11 +191,10 @@ describe('integracion create-order -> mp-webhook', () => {
     }, createRes);
     const { orderId } = createRes.body;
 
-    mockGetPayment.mockResolvedValue({ status: 'approved', external_reference: orderId });
-    const { default: webhook } = await import('../api/mp-webhook.js');
+    const { default: webhook } = await import('../api/stripe-webhook.js');
 
-    await webhook({ method: 'POST', body: { type: 'payment', data: { id: 'pay-1' } }, query: {} }, makeRes());
-    await webhook({ method: 'POST', body: { type: 'payment', data: { id: 'pay-1' } }, query: {} }, makeRes());
+    await webhook(makeWebhookReq(sesionPagada(orderId)), makeRes());
+    await webhook(makeWebhookReq(sesionPagada(orderId)), makeRes());
 
     expect(store.products.get('p1').stock).toBe(3);
     expect(mockSendEmail).toHaveBeenCalledTimes(1);

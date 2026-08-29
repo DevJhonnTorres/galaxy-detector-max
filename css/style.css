@@ -748,3 +748,5 @@
   @media(min-width:520px){.buy-pay{grid-template-columns:1fr 1fr;}}
   .buy-pay .btn{justify-content:center;}
   .buy-form .checkout-msg{margin-top:16px;font-size:0.93rem;color:var(--paper-dim);min-height:1.2em;}
+
+  .buy-pay-note{font-size:0.88rem;color:var(--paper-dim);margin-bottom:16px;line-height:1.6;}

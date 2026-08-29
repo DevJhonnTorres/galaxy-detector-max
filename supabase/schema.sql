@@ -24,14 +24,10 @@ create table orders (
   total            integer not null,
   status           text not null default 'pending'
                    check (status in ('pending','paid','rejected','cancelled','failed')),
-  payment_method   text not null default 'mercadopago'
-                   check (payment_method in ('mercadopago','basepay')),
-  mp_preference_id text,
-  payment_id       text,
-  -- Monto en USDC cotizado al crear un pedido de Base Pay. Se congela del lado del
-  -- servidor para que la verificacion compare contra un numero fijo y el cliente
-  -- pague lo que se le mostro, aunque la tasa cambie entre tanto.
-  usdc_amount      numeric(18,6),
+  payment_method       text not null default 'stripe'
+                       check (payment_method in ('stripe','mercadopago','basepay')),
+  checkout_session_id  text,
+  payment_id           text,
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
