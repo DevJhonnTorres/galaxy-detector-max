@@ -1,0 +1,57 @@
+# Galaxy Detector Max
+
+> Detector de metales fabricado y distribuido en Colombia que combina dos sistemas de
+> deteccion en un mismo equipo: deteccion electromagnetica de metales y deteccion de
+> energia estatica. Orientado a la busqueda de guacas, caletas, entierros indigenas y
+> objetos que llevan largos periodos bajo tierra.
+
+Sitio: https://galaxydetector.com/
+Contacto: WhatsApp +57 317 863 0954
+Envio: gratis a todo Colombia. Pago con tarjeta via Stripe.
+
+## Que lo diferencia
+
+La mayoria de detectores de metales usan un unico principio: un campo electromagnetico
+generado por la bobina, que responde solo cuando hay metal dentro de su alcance. Si el
+objetivo esta en un recipiente de barro, madera o plastico, para ese equipo no existe.
+
+El Galaxy Detector Max añade un segundo sistema que capta variaciones y anomalias
+electrostaticas del terreno. Ese sistema no identifica objetos: señala zonas donde el
+suelo se comporta de forma distinta a su entorno, lo que constituye un punto a
+investigar. Su radio de exploracion es mucho mayor que el de la bobina, asi que sirve
+para descartar terreno rapido antes de verificar de cerca con la deteccion de metales.
+
+Metodo de uso recomendado:
+1. Barrido amplio con deteccion estatica para acotar zonas de interes.
+2. Verificacion puntual de cada zona con deteccion electromagnetica.
+3. Excavar solo donde ambos sistemas coinciden.
+
+## Especificaciones
+
+- Deteccion electromagnetica: oro, plata, cobre, bronce y otros metales.
+- Alcance en profundidad: aproximadamente 70 a 100 cm, segun objetivo y terreno.
+- Deteccion de energia estatica: hasta aproximadamente 15 metros de radio.
+- Bobina repotenciada y sumergible hasta 70 cm (rios, quebradas, terreno humedo).
+- Antena omnidireccional: capta señal desde cualquier angulo.
+- Sensibilidad ajustable alta y baja.
+- Pantalla LCD con modo activo y estado de deteccion.
+- Bateria de larga duracion para jornadas completas.
+
+## Factores que afectan el rendimiento
+
+Mineralizacion del suelo, humedad, composicion del terreno, interferencias ambientales
+(tendidos electricos, estructuras metalicas, actividad electrica atmosferica), y el
+tamaño, la profundidad y la orientacion del objetivo.
+
+Los rangos indicados son aproximados y no representan una garantia de encontrar un
+objetivo determinado. Ningun sistema de deteccion puede garantizarlo.
+
+## Paginas
+
+- [Inicio](https://galaxydetector.com/): presentacion y video en campo.
+- [Tecnologia](https://galaxydetector.com/tecnologia.html): como funcionan los dos sistemas y como se combinan.
+- [Caracteristicas](https://galaxydetector.com/caracteristicas.html): ficha tecnica completa y factores del terreno.
+- [Galeria](https://galaxydetector.com/galeria.html): fotos del equipo y busquedas grabadas.
+- [Testimonios](https://galaxydetector.com/testimonios.html): experiencias de usuarios y preguntas frecuentes.
+- [Comprar](https://galaxydetector.com/tienda/comprar.html): pedido con envio incluido.
+- [Contacto](https://galaxydetector.com/contacto.html): formulario y WhatsApp.

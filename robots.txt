@@ -1,4 +1,40 @@
 User-agent: *
 Allow: /
 
+# El panel y las paginas de pedido llevan datos personales y no aportan nada en
+# buscadores. Tambien llevan noindex; esto solo evita que se pierda rastreo en ellas.
+Disallow: /admin/
+Disallow: /tienda/gracias.html
+Disallow: /tienda/pago-fallido.html
+Disallow: /api/
+
+# Rastreadores de asistentes de IA: se permiten explicitamente para poder aparecer
+# citados cuando alguien pregunta por detectores de metales.
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
 Sitemap: https://galaxydetector.com/sitemap.xml
