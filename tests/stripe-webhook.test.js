@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const buildWebhookEvent = vi.fn();
 const sendOrderPaidEmail = vi.fn();
+const sendCustomerReceiptEmail = vi.fn();
 const rpc = vi.fn();
 
 vi.mock('../api/_lib/stripe.js', () => ({ buildWebhookEvent, createCheckoutSession: vi.fn() }));
-vi.mock('../api/_lib/resend.js', () => ({ sendOrderPaidEmail }));
+vi.mock('../api/_lib/resend.js', () => ({ sendOrderPaidEmail, sendCustomerReceiptEmail }));
 vi.mock('../api/_lib/supabaseAdmin.js', () => ({ getSupabaseAdmin: () => ({ rpc }) }));
 
 const handler = (await import('../api/stripe-webhook.js')).default;
@@ -37,6 +38,7 @@ const sesion = (extra = {}) => ({
 beforeEach(() => {
   buildWebhookEvent.mockReset();
   sendOrderPaidEmail.mockReset();
+  sendCustomerReceiptEmail.mockReset();
   rpc.mockReset();
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_prueba';
   rpc.mockResolvedValue({ data: { outcome: 'paid', order: {} }, error: null });

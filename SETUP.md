@@ -46,11 +46,21 @@ pagar, así que conviene configurarlo en cuanto puedas:
 moneda de dos decimales, así que el código multiplica el precio por 100 antes de enviarlo.
 Verifica en el Dashboard que tu cuenta tenga COP habilitado como moneda de cobro.
 
-## 3. Resend (correo de notificación)
+## 3. Resend (correos del pedido)
+Cuando un pedido queda pagado salen **dos correos**: el recibo al cliente y una copia con
+los datos de envío a `NOTIFY_EMAIL_TO`.
+
 1. Crea una cuenta gratis en https://resend.com.
 2. Copia tu API key a `RESEND_API_KEY`.
-3. Mientras no verifiques un dominio propio en Resend, los correos salen desde `onboarding@resend.dev`
-   (funciona igual, solo cambia el remitente).
+3. **Verifica un dominio propio** en https://resend.com/domains y pon el remitente en
+   `MAIL_FROM` (por ejemplo `Galaxy Detector Max <pedidos@galaxydetector.com>`).
+
+   ⚠️ Esto no es opcional si quieres que el cliente reciba su recibo. Con el remitente de
+   pruebas `onboarding@resend.dev`, Resend **solo** entrega correos a la dirección con la que
+   registraste la cuenta. Los recibos a clientes se rechazan. La copia interna sí llega,
+   siempre que `NOTIFY_EMAIL_TO` sea esa misma dirección.
+
+   Verificar un dominio es gratis: se añaden unos registros DNS y Resend los comprueba.
 
 ## 4. Vercel (hosting + backend)
 1. Instala Vercel CLI: `npm install -g vercel`.

@@ -4,6 +4,7 @@ const mockGetSupabaseAdmin = vi.fn();
 const mockCreateCheckoutSession = vi.fn(async () => ({ id: 'cs_1', url: 'https://checkout.stripe.com/c/pay/cs_1' }));
 const mockBuildWebhookEvent = vi.fn();
 const mockSendEmail = vi.fn(async () => {});
+const mockSendReceipt = vi.fn(async () => {});
 
 vi.mock('../api/_lib/supabaseAdmin.js', () => ({
   getSupabaseAdmin: (...args) => mockGetSupabaseAdmin(...args),
@@ -14,6 +15,7 @@ vi.mock('../api/_lib/stripe.js', () => ({
 }));
 vi.mock('../api/_lib/resend.js', () => ({
   sendOrderPaidEmail: (...args) => mockSendEmail(...args),
+  sendCustomerReceiptEmail: (...args) => mockSendReceipt(...args),
 }));
 
 // El webhook de Stripe lee el cuerpo crudo del stream para verificar la firma, asi

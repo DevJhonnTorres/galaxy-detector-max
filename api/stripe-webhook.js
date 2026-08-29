@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 import { buildWebhookEvent } from './_lib/stripe.js';
-import { sendOrderPaidEmail } from './_lib/resend.js';
+import { sendOrderPaidEmail, sendCustomerReceiptEmail } from './_lib/resend.js';
+import { resolveSiteUrl } from './_lib/siteUrl.js';
 
 // Sin esto Vercel entrega el cuerpo ya parseado y la firma nunca valida: hay que
 // verificar exactamente los bytes que Stripe firmo.
@@ -88,13 +89,17 @@ export default async function handler(req, res) {
   }
 
   if (data?.outcome === 'paid') {
-    // El cobro ya ocurrio: que falle el correo no puede reportarse como fallo del
-    // webhook, o Stripe reintentaria un pago que ya esta confirmado.
-    try {
-      await sendOrderPaidEmail({ orderId, ...data.order });
-    } catch (err) {
-      console.error('[stripe-webhook] no se pudo enviar el correo:', err);
-    }
+    // El cobro ya ocurrio: que falle un correo no puede deshacerlo ni reportarse como
+    // pago fallido. allSettled para que fallar uno no impida el envio del otro.
+    const pedido = { orderId, ...data.order };
+    const siteUrl = resolveSiteUrl(req);
+
+    const [recibo, aviso] = await Promise.allSettled([
+      sendCustomerReceiptEmail(pedido, siteUrl),
+      sendOrderPaidEmail(pedido),
+    ]);
+    if (recibo.status === 'rejected') console.error('[stripe-webhook] recibo al cliente:', recibo.reason);
+    if (aviso.status === 'rejected') console.error('[stripe-webhook] aviso al dueno:', aviso.reason);
   }
 
   res.status(200).json({ received: true, outcome: data?.outcome });

@@ -22,9 +22,14 @@ describe('sendOrderPaidEmail', () => {
       shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
       total: 2500000,
     });
+    // El asunto lleva la referencia corta, no el uuid entero.
     expect(mockSend).toHaveBeenCalledWith(
-      expect.objectContaining({ to: 'dueno@example.com', subject: expect.stringContaining('order-1') })
+      expect.objectContaining({ to: 'dueno@example.com', subject: expect.stringContaining('ORDER1') })
     );
+    const { html, replyTo } = mockSend.mock.calls[0][0];
+    expect(replyTo).toBe('ana@example.com');
+    expect(html).toContain('Calle 1');
+    expect(html).toContain('3001234567');
   });
 
   it('escapa los datos del cliente en el HTML del correo', async () => {
@@ -58,5 +63,55 @@ describe('sendOrderPaidEmail', () => {
     await expect(
       sendOrderPaidEmail({ orderId: 'x', items: [], customer: {}, shipping: {}, total: 0 })
     ).rejects.toThrow(/RESEND_API_KEY/);
+  });
+});
+
+describe('sendCustomerReceiptEmail', () => {
+  const pedido = {
+    orderId: '11111111-2222-3333-4444-abcdef123456',
+    items: [{ name: 'Galaxy Detector Max', price: 300000, qty: 2 }],
+    customer: { nombre: 'Ana', telefono: '3001234567', correo: 'ana@example.com' },
+    shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima', pais: 'Colombia' },
+    total: 600000,
+  };
+
+  it('envia el recibo al correo del cliente con articulos, envio y total', async () => {
+    const { sendCustomerReceiptEmail } = await import('../api/_lib/resend.js');
+    await sendCustomerReceiptEmail(pedido, 'https://tienda.example');
+
+    const enviado = mockSend.mock.calls[0][0];
+    expect(enviado.to).toBe('ana@example.com');
+    expect(enviado.subject).toContain('EF123456');
+    expect(enviado.html).toContain('Ana');
+    expect(enviado.html).toContain('Galaxy Detector Max');
+    expect(enviado.html).toContain('600.000');
+    expect(enviado.html).toContain('Calle 1');
+    expect(enviado.html).toContain('https://tienda.example/tienda/gracias.html?id=11111111-2222-3333-4444-abcdef123456');
+  });
+
+  it('no intenta enviar nada si el pedido no tiene correo', async () => {
+    const { sendCustomerReceiptEmail } = await import('../api/_lib/resend.js');
+    await sendCustomerReceiptEmail({ ...pedido, customer: { nombre: 'Ana' } }, 'https://tienda.example');
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('omite el boton si no hay URL del sitio', async () => {
+    const { sendCustomerReceiptEmail } = await import('../api/_lib/resend.js');
+    await sendCustomerReceiptEmail(pedido, null);
+    expect(mockSend.mock.calls[0][0].html).not.toContain('Ver mi comprobante');
+  });
+
+  it('escapa los datos del cliente en el recibo', async () => {
+    const { sendCustomerReceiptEmail } = await import('../api/_lib/resend.js');
+    await sendCustomerReceiptEmail({
+      ...pedido,
+      customer: { nombre: '<script>alert(1)</script>', correo: 'ana@example.com' },
+      shipping: { direccion: '<b>Calle</b>' },
+    }, 'https://tienda.example');
+
+    const { html } = mockSend.mock.calls[0][0];
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).not.toContain('<b>Calle</b>');
+    expect(html).toContain('&lt;script&gt;');
   });
 });

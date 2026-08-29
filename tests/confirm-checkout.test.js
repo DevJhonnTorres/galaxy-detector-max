@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const retrieveCheckoutSession = vi.fn();
 const sendOrderPaidEmail = vi.fn();
+const sendCustomerReceiptEmail = vi.fn();
 const rpc = vi.fn();
 const maybeSingle = vi.fn();
 
 vi.mock('../api/_lib/stripe.js', () => ({ retrieveCheckoutSession }));
-vi.mock('../api/_lib/resend.js', () => ({ sendOrderPaidEmail }));
+vi.mock('../api/_lib/resend.js', () => ({ sendOrderPaidEmail, sendCustomerReceiptEmail }));
 vi.mock('../api/_lib/supabaseAdmin.js', () => ({
   getSupabaseAdmin: () => ({
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
@@ -31,6 +32,7 @@ const req = (body) => ({ method: 'POST', body });
 beforeEach(() => {
   retrieveCheckoutSession.mockReset();
   sendOrderPaidEmail.mockReset();
+  sendCustomerReceiptEmail.mockReset();
   rpc.mockReset();
   maybeSingle.mockReset();
   rpc.mockResolvedValue({ data: { outcome: 'paid', order: {} }, error: null });

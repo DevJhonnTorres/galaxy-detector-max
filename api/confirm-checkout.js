@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 import { retrieveCheckoutSession } from './_lib/stripe.js';
-import { sendOrderPaidEmail } from './_lib/resend.js';
+import { sendOrderPaidEmail, sendCustomerReceiptEmail } from './_lib/resend.js';
+import { resolveSiteUrl } from './_lib/siteUrl.js';
 
 // Respaldo del webhook: cuando el cliente vuelve de Stripe, esta ruta le pregunta a
 // Stripe si la sesion quedo pagada y confirma el pedido.
@@ -91,11 +92,17 @@ export default async function handler(req, res) {
   }
 
   if (data?.outcome === 'paid') {
-    try {
-      await sendOrderPaidEmail({ orderId, ...data.order });
-    } catch (err) {
-      console.error('[confirm-checkout] no se pudo enviar el correo:', err);
-    }
+    // El cobro ya ocurrio: que falle un correo no puede deshacerlo ni reportarse como
+    // pago fallido. allSettled para que fallar uno no impida el envio del otro.
+    const pedido = { orderId, ...data.order };
+    const siteUrl = resolveSiteUrl(req);
+
+    const [recibo, aviso] = await Promise.allSettled([
+      sendCustomerReceiptEmail(pedido, siteUrl),
+      sendOrderPaidEmail(pedido),
+    ]);
+    if (recibo.status === 'rejected') console.error('[confirm-checkout] recibo al cliente:', recibo.reason);
+    if (aviso.status === 'rejected') console.error('[confirm-checkout] aviso al dueno:', aviso.reason);
   }
 
   res.status(200).json({ status: 'paid' });
