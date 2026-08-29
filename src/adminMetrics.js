@@ -33,12 +33,15 @@ export function renderChart(orders, granularidad = 'dia') {
   }
 
   const maximo = Math.max(...serie.map((p) => p.ingresos));
-  const ANCHO = 100 / serie.length;
+  // Con pocos periodos, repartir el ancho completo produce una barra gigantesca que
+  // no comunica nada. Se fija un ancho maximo y la serie se centra.
+  const ANCHO = Math.min(100 / serie.length, 12);
+  const inicio = (100 - ANCHO * serie.length) / 2;
 
   const barras = serie.map((p, i) => {
     // Un periodo con ventas siempre se ve, aunque sea minusculo frente al maximo.
     const alto = maximo > 0 ? Math.max((p.ingresos / maximo) * 88, 1.5) : 0;
-    const x = i * ANCHO;
+    const x = inicio + i * ANCHO;
     return `
       <g class="bar-group">
         <rect class="bar-hit" x="${x}" y="0" width="${ANCHO}" height="100"></rect>
@@ -51,6 +54,7 @@ export function renderChart(orders, granularidad = 'dia') {
 
   const etiquetas = serie.map((p) =>
     `<span>${escapeHtml(labelForPeriod(p.periodo, granularidad))}</span>`).join('');
+  const anchoEtiquetas = ANCHO * serie.length;
 
   return `
     <div class="chart-max">Maximo del periodo: <strong>${formatCop(maximo)}</strong></div>
@@ -58,7 +62,7 @@ export function renderChart(orders, granularidad = 'dia') {
          aria-label="Ingresos por ${granularidad}">
       ${barras}
     </svg>
-    <div class="chart-labels" style="grid-template-columns:repeat(${serie.length},1fr);">${etiquetas}</div>
+    <div class="chart-labels" style="grid-template-columns:repeat(${serie.length},1fr);width:${anchoEtiquetas}%;margin-left:${inicio}%;">${etiquetas}</div>
   `;
 }
 

@@ -4,6 +4,9 @@
     { "source": "/tienda/", "destination": "/tienda/comprar.html", "permanent": true },
     { "source": "/tienda/index.html", "destination": "/tienda/comprar.html", "permanent": true },
     { "source": "/tienda/carrito.html", "destination": "/tienda/comprar.html", "permanent": true },
-    { "source": "/tienda/checkout.html", "destination": "/tienda/comprar.html", "permanent": true }
+    { "source": "/tienda/checkout.html", "destination": "/tienda/comprar.html", "permanent": true },
+    { "source": "/admin/login.html", "destination": "/admin/", "permanent": true },
+    { "source": "/admin/pedidos.html", "destination": "/admin/", "permanent": true },
+    { "source": "/admin/productos.html", "destination": "/admin/", "permanent": true }
   ]
 }

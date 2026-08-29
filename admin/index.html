@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="base:app_id" content="6a91df84255bdd22354e6258" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel | Galaxy Detector Max</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="subpage">
+
+<header>
+  <nav>
+    <a href="../index.html" class="brand">
+      <img src="../images/logo.jpg" alt="Galaxy Detector Max">
+      <span>GALAXY <em>ADMIN</em></span>
+    </a>
+    <button type="button" id="logout" class="btn btn-outline nav-cta" hidden>Cerrar sesión</button>
+  </nav>
+</header>
+
+<!-- Ingreso: se muestra solo mientras no haya sesion -->
+<section id="loginView" class="admin-page" hidden>
+  <div class="wrap login-wrap">
+    <div class="panel">
+      <h1>Panel de administración</h1>
+      <p class="section-lead">Ingresa con tu cuenta para ver ventas, pedidos y productos.</p>
+      <form id="loginForm" class="login-form">
+        <label>Correo</label>
+        <input type="email" name="correo" required autocomplete="username">
+        <label>Contraseña</label>
+        <input type="password" name="password" required autocomplete="current-password">
+        <button type="submit" class="btn btn-gold">Entrar</button>
+        <p class="login-msg"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- Panel: todo en la misma pagina, con pestañas -->
+<section id="panelView" class="admin-page" hidden>
+  <div class="wrap">
+    <h1>Panel de ventas</h1>
+
+    <div id="stats" class="stats-grid"></div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
+      <button type="button" class="tab" role="tab" data-tab="pedidos" aria-selected="false">Pedidos</button>
+      <button type="button" class="tab" role="tab" data-tab="productos" aria-selected="false">Productos</button>
+    </div>
+
+    <!-- ---------- Resumen ---------- -->
+    <div class="tab-panel" data-panel="resumen">
+      <div class="panel-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Ingresos</h2>
+            <select id="granularity">
+              <option value="dia">Por día</option>
+              <option value="mes" selected>Por mes</option>
+              <option value="anio">Por año</option>
+            </select>
+          </div>
+          <div id="chart"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Productos más vendidos</h2></div>
+          <div id="topProducts"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- Pedidos ---------- -->
+    <div class="tab-panel" data-panel="pedidos" hidden>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Pedidos</h2>
+          <div class="panel-tools">
+            <input type="search" id="search" placeholder="Buscar por #, nombre, correo o guía">
+            <select id="statusFilter">
+              <option value="todos">Todos los estados</option>
+              <option value="por-despachar">Por despachar</option>
+              <option value="paid">Pagados</option>
+              <option value="pending">Pendientes</option>
+              <option value="rejected">Rechazados</option>
+              <option value="cancelled">Cancelados</option>
+              <option value="failed">Fallidos</option>
+            </select>
+          </div>
+        </div>
+        <div class="tabla-scroll">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Pedido</th><th>Fecha</th><th>Cliente</th>
+                <th>Pago</th><th>Envío</th><th class="num">Total</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="ordersTable"><tr><td colspan="7">Cargando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- Productos ---------- -->
+    <div class="tab-panel" data-panel="productos" hidden>
+      <div class="panel-grid productos-grid">
+        <div class="panel">
+          <div class="panel-head"><h2>Nuevo producto</h2></div>
+          <form id="productForm" class="admin-form">
+            <input type="hidden" name="productId" value="">
+            <label>Nombre</label>
+            <input type="text" name="name" required>
+            <label>Slug (identificador en la URL)</label>
+            <input type="text" name="slug" placeholder="galaxy-detector-max" required>
+            <label>Descripción</label>
+            <textarea name="description" rows="3"></textarea>
+            <label>Precio en COP</label>
+            <input type="number" name="price" min="1" required>
+            <label>Stock</label>
+            <input type="number" name="stock" min="0" required>
+            <label>URL de imagen (opcional)</label>
+            <input type="url" name="imageUrl">
+            <button type="submit" class="btn btn-gold">Agregar producto</button>
+            <p class="product-msg"></p>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Catálogo</h2></div>
+          <div class="tabla-scroll">
+            <table class="admin-table">
+              <thead><tr><th>Nombre</th><th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th></th></tr></thead>
+              <tbody id="productsTable"><tr><td colspan="5">Cargando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import { mountAdminPanel } from '../src/adminPanel.js';
+  mountAdminPanel();
+</script>
+</body>
+</html>
