@@ -149,11 +149,18 @@
   .btn-outline:hover{border-color:var(--blue);color:var(--blue);}
   .nav-cta{display:none;}
   @media(min-width:860px){.nav-cta{display:inline-flex;}}
-  .burger{display:none;background:none;border:none;color:var(--paper);font-size:1.5rem;}
-  @media(max-width:860px){
-    .navlinks{display:none;}
-    .burger{display:block;}
+  .burger{
+    display:none;background:none;border:0;cursor:pointer;
+    width:44px;height:44px;padding:10px;position:relative;z-index:120;
   }
+  .burger span{
+    display:block;height:2px;background:var(--paper);border-radius:2px;
+    transition:transform .25s ease, opacity .2s ease;
+  }
+  .burger span + span{margin-top:5px;}
+  .burger[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+  .burger[aria-expanded="true"] span:nth-child(2){opacity:0;}
+  .burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
 
   /* ---------- HERO ---------- */
   .hero{
@@ -1048,3 +1055,100 @@
   @media(min-width:960px){.productos-grid{grid-template-columns:1fr 1.4fr;}}
 
   #logout{display:inline-flex;}
+
+  /* ================= MOVIL ================= */
+  @media(max-width:860px){
+    .burger{display:block;}
+
+    /* Panel deslizante a pantalla completa: en un telefono un menu desplegable
+       pequeño obliga a apuntar con precision. */
+    .navlinks{
+      display:flex;flex-direction:column;align-items:stretch;gap:0;
+      position:fixed;inset:0;
+      padding:88px 24px 32px;
+      background:rgba(10,10,15,0.98);
+      backdrop-filter:blur(12px);
+      transform:translateX(100%);
+      transition:transform .28s cubic-bezier(.22,.61,.36,1);
+      overflow-y:auto;z-index:110;
+    }
+    .navlinks.abierto{transform:translateX(0);}
+    .navlinks a{
+      font-size:1.2rem;padding:18px 4px;
+      border-bottom:1px solid var(--line);
+    }
+    .navlinks a[aria-current="page"]{border-bottom-color:var(--gold-1);}
+    .menu-cta{
+      margin-top:24px;justify-content:center;font-size:1.05rem;padding:15px 22px;
+      border-bottom:none !important;
+    }
+    body.menu-abierto{overflow:hidden;}
+
+    /* El hero ocupaba la pantalla completa y empujaba el resto fuera de vista. */
+    .hero{min-height:auto;padding:110px 0 56px;}
+    .hero-inner{padding:0 20px;}
+    .hero h1{font-size:clamp(1.9rem,8vw,2.6rem);}
+    .hero p.lead{font-size:1.06rem;}
+    .hero-ctas{flex-direction:column;align-items:stretch;gap:10px;}
+    .hero-ctas .btn{justify-content:center;}
+    .hero-badges{gap:12px;}
+
+    .wrap{padding:0 20px;}
+    .subpage section:first-of-type{padding-top:104px;}
+
+    /* Secciones con 100px arriba y abajo dejan al visitante desplazandose en vacio. */
+    .docs, .features, .gallery, .testi, .contact, .feature-video, .video-sec{padding:56px 0;}
+    .docs-block{margin-top:48px;}
+    .docs-head, .features-head, .gallery-head, .testi-head{margin-bottom:34px;}
+    h2{font-size:clamp(1.5rem,6vw,2rem);}
+
+    .doc-sys, .doc-col, .panel, .receipt, .buy-form, form{padding:24px 20px;}
+    .doc-steps li{flex-direction:column;gap:10px;}
+
+    /* Un iframe de video en 16:9 dentro de una tarjeta con relleno se ve diminuto. */
+    .fv-frame{border-radius:0;border-left:0;border-right:0;margin:0 -20px;width:calc(100% + 40px);}
+
+    /* Comprar: el resumen deja de ser fijo y va arriba, antes del formulario. */
+    .buy{padding:104px 0 60px;}
+    .buy-summary{position:static;}
+    .buy-pay .btn{width:100%;}
+
+    /* Recibo */
+    .receipt-page{padding:104px 0 60px;}
+    .r-head{flex-direction:column;}
+    .r-meta{text-align:left;}
+    .receipt-actions .btn{width:100%;justify-content:center;}
+
+    /* Panel de admin */
+    .admin-page{padding:96px 0 60px;}
+    .tabs{gap:6px;padding:5px;}
+    .tab{min-width:0;flex:1;padding:11px 8px;font-size:0.88rem;}
+    .tab-count{margin-left:5px;padding:1px 6px;font-size:0.72rem;}
+    .panel-head{flex-direction:column;align-items:stretch;}
+    .panel-tools{flex-direction:column;}
+    .panel input[type="search"], .panel select{width:100%;min-width:0;}
+    .stats-grid{grid-template-columns:1fr 1fr;gap:12px;}
+    .stat-card{padding:16px 14px;}
+    .stat-value{font-size:1.2rem;}
+
+    /* El pie apilado se lee mejor que tres columnas espachurradas. */
+    .footer-grid{flex-direction:column;text-align:center;gap:18px;}
+    .footer-social{justify-content:center;}
+
+    /* El boton flotante de WhatsApp tapaba los botones del final de la pagina. */
+    .floating-wa{width:52px;height:52px;bottom:16px;right:16px;}
+  }
+
+  @media(max-width:420px){
+    .stats-grid{grid-template-columns:1fr;}
+    .brand span{font-size:0.86rem;}
+    .brand img{width:32px;height:32px;}
+    .doc-chips{gap:8px;}
+    .doc-chip{font-size:0.85rem;padding:8px 13px;}
+  }
+
+  /* En horizontal en un telefono sobra altura: el menu no debe forzar scroll. */
+  @media(max-height:520px) and (max-width:860px){
+    .navlinks{padding-top:72px;}
+    .navlinks a{padding:12px 4px;font-size:1.05rem;}
+  }

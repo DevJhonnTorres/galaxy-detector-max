@@ -20,7 +20,7 @@ if (form && msg) {
       return;
     }
 
-    let text = 'Hola, quiero información sobre el Galaxy Detector Max.%0A';
+    let text = 'Hola, quiero información sobre el Galaxy Detector.%0A';
     text += 'Nombre: ' + encodeURIComponent(nombre) + '%0A';
     text += 'Teléfono: ' + encodeURIComponent(telefono) + '%0A';
     text += 'Correo: ' + encodeURIComponent(correo);

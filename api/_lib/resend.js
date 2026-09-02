@@ -12,7 +12,7 @@ function getClient() {
 // Mientras no haya dominio propio verificado en Resend, el remitente es el de
 // pruebas y solo puede escribir al dueño de la cuenta.
 function getFrom() {
-  return process.env.MAIL_FROM || 'Galaxy Detector Max <onboarding@resend.dev>';
+  return process.env.MAIL_FROM || 'Galaxy Detector <onboarding@resend.dev>';
 }
 
 export function formatCop(value) {
@@ -82,12 +82,12 @@ function wrapper(contenido) {
     <div style="background:#f5f5f7;padding:28px 16px;font-family:Helvetica,Arial,sans-serif;">
       <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;padding:32px 30px;">
         <div style="border-bottom:2px solid #d99a25;padding-bottom:14px;margin-bottom:24px;">
-          <strong style="font-size:16px;letter-spacing:0.04em;color:#111;">GALAXY DETECTOR MAX</strong><br>
+          <strong style="font-size:16px;letter-spacing:0.04em;color:#111;">GALAXY DETECTOR</strong><br>
           <span style="font-size:11px;letter-spacing:0.14em;color:#999;text-transform:uppercase;">Technology of other world</span>
         </div>
         ${contenido}
         <p style="margin-top:28px;padding-top:18px;border-top:1px solid #eee;font-size:12px;color:#999;line-height:1.6;">
-          Galaxy Detector Max &middot; WhatsApp 317 863 0954
+          Galaxy Detector &middot; WhatsApp 317 863 0954
         </p>
       </div>
     </div>
@@ -161,7 +161,7 @@ export async function sendCustomerReceiptEmail(order, siteUrl) {
   await resend.emails.send({
     from: getFrom(),
     to: cliente.correo,
-    subject: `Confirmamos tu pedido #${ref} — Galaxy Detector Max`,
+    subject: `Confirmamos tu pedido #${ref} — Galaxy Detector`,
     text: [
       `Gracias por tu compra${cliente.nombre ? `, ${cliente.nombre}` : ''}.`,
       '',
@@ -178,7 +178,7 @@ export async function sendCustomerReceiptEmail(order, siteUrl) {
       shippingText(order.shipping),
       ...(enlace ? ['', `Ver tu comprobante: ${enlace}`] : []),
       '',
-      'Galaxy Detector Max — WhatsApp 317 863 0954',
+      'Galaxy Detector — WhatsApp 317 863 0954',
     ].join('\n'),
     html: wrapper(`
       <h2 style="margin:0 0 6px;font-size:19px;color:#111;">Gracias por tu compra${cliente.nombre ? `, ${escapeHtml(cliente.nombre)}` : ''}</h2>

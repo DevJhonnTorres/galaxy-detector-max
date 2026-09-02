@@ -1,4 +1,4 @@
-# Galaxy Detector Max
+# Galaxy Detector
 
 > Detector de metales fabricado y distribuido en Colombia que combina dos sistemas de
 > deteccion en un mismo equipo: deteccion electromagnetica de metales y deteccion de
@@ -15,7 +15,7 @@ La mayoria de detectores de metales usan un unico principio: un campo electromag
 generado por la bobina, que responde solo cuando hay metal dentro de su alcance. Si el
 objetivo esta en un recipiente de barro, madera o plastico, para ese equipo no existe.
 
-El Galaxy Detector Max añade un segundo sistema que capta variaciones y anomalias
+El Galaxy Detector añade un segundo sistema que capta variaciones y anomalias
 electrostaticas del terreno. Ese sistema no identifica objetos: señala zonas donde el
 suelo se comporta de forma distinta a su entorno, lo que constituye un punto a
 investigar. Su radio de exploracion es mucho mayor que el de la bobina, asi que sirve
