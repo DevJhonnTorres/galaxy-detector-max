@@ -31,19 +31,22 @@
     links.classList.remove('abierto');
     boton.setAttribute('aria-expanded', 'false');
     boton.setAttribute('aria-label', 'Abrir menú');
-    document.body.classList.remove('menu-abierto');
   };
 
-  boton.addEventListener('click', () => {
+  boton.addEventListener('click', (e) => {
+    e.stopPropagation();
     const abierto = links.classList.toggle('abierto');
     boton.setAttribute('aria-expanded', String(abierto));
     boton.setAttribute('aria-label', abierto ? 'Cerrar menú' : 'Abrir menú');
-    // Bloquear el scroll del fondo mientras el menu ocupa la pantalla.
-    document.body.classList.toggle('menu-abierto', abierto);
   });
 
   // Navegar dentro de la misma pagina debe cerrar el menu, o queda tapando el destino.
   links.querySelectorAll('a').forEach((a) => a.addEventListener('click', cerrar));
+
+  // Tocar fuera cierra: es lo que espera cualquiera que haya usado un menu asi.
+  document.addEventListener('click', (e) => {
+    if (links.classList.contains('abierto') && !links.contains(e.target)) cerrar();
+  });
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
 

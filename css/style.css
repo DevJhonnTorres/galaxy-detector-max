@@ -1060,28 +1060,39 @@
   @media(max-width:860px){
     .burger{display:block;}
 
-    /* Panel deslizante a pantalla completa: en un telefono un menu desplegable
-       pequeño obliga a apuntar con precision. */
+    /* El menu baja desde debajo de la barra en vez de cubrir la pantalla entera:
+       tapar el logo hacia que abrirlo se leyera como "se puso todo negro". */
     .navlinks{
       display:flex;flex-direction:column;align-items:stretch;gap:0;
-      position:fixed;inset:0;
-      padding:88px 24px 32px;
-      background:rgba(10,10,15,0.98);
-      backdrop-filter:blur(12px);
-      transform:translateX(100%);
-      transition:transform .28s cubic-bezier(.22,.61,.36,1);
-      overflow-y:auto;z-index:110;
+      position:absolute;top:100%;left:0;right:0;
+      padding:8px 20px 20px;
+      background:var(--panel);
+      border-bottom:1px solid var(--line);
+      box-shadow:0 20px 40px -18px rgba(0,0,0,0.8);
+      /* Se anima la altura, no un desplazamiento: no hay panel viajando por encima
+         del contenido, solo la barra que crece. */
+      max-height:0;opacity:0;overflow:hidden;
+      transition:max-height .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease, padding .28s ease;
+      padding-top:0;padding-bottom:0;
     }
-    .navlinks.abierto{transform:translateX(0);}
+    .navlinks.abierto{
+      max-height:calc(100vh - 70px);opacity:1;overflow-y:auto;
+      padding-top:8px;padding-bottom:20px;
+    }
     .navlinks a{
-      font-size:1.2rem;padding:18px 4px;
+      color:var(--paper);
+      font-size:1.05rem;padding:15px 4px;
       border-bottom:1px solid var(--line);
     }
-    .navlinks a[aria-current="page"]{border-bottom-color:var(--gold-1);}
+    .navlinks a:last-of-type{border-bottom:none;}
+    .navlinks a[aria-current="page"]{color:var(--gold-1);}
     .menu-cta{
-      margin-top:24px;justify-content:center;font-size:1.05rem;padding:15px 22px;
-      border-bottom:none !important;
+      margin-top:16px;justify-content:center;font-size:1rem;padding:14px 22px;
+      border-bottom:none !important;color:#12121a;
     }
+    /* La barra necesita ser el contexto de posicionamiento del panel. */
+    body > header nav{position:relative;}
+    body > header{background:var(--panel);}
     body.menu-abierto{overflow:hidden;}
 
     /* El hero ocupaba la pantalla completa y empujaba el resto fuera de vista. */
