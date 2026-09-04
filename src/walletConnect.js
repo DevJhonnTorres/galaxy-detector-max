@@ -126,13 +126,30 @@ export async function verifyEthereumPayment(payload) {
       body: JSON.stringify(payload),
     });
 
+    const cuerpo = await response.json().catch(() => ({}));
+
+    if (response.status === 202) {
+      return { pending: true };
+    }
     if (!response.ok) {
-      const error = await response.json();
-      return { error: error.message || 'Verificación fallida' };
+      return { error: cuerpo.message || cuerpo.error || 'Verificación fallida' };
     }
 
-    return await response.json();
+    return cuerpo;
   } catch (err) {
     return { error: 'No se pudo verificar el pago' };
   }
+}
+
+// La transaccion tarda en entrar a un bloque (~12s en Sepolia), asi que preguntar una
+// sola vez la da por perdida siempre. Se reintenta hasta que la red la confirme.
+export async function esperarConfirmacion(payload, { intentos = 24, esperaMs = 5000, onEspera } = {}) {
+  for (let i = 0; i < intentos; i += 1) {
+    const resultado = await verifyEthereumPayment(payload);
+    if (!resultado.pending) return resultado;
+
+    onEspera?.(i + 1, intentos);
+    await new Promise((resolve) => setTimeout(resolve, esperaMs));
+  }
+  return { error: 'La red no confirmo la transaccion a tiempo' };
 }

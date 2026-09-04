@@ -6,6 +6,7 @@ import {
   switchToEthereum,
   sendUSDCPayment,
   verifyEthereumPayment,
+  esperarConfirmacion,
   signTestPayment,
 } from './walletConnect.js';
 import { copToUsdc } from './copToUsdc.js';
@@ -204,12 +205,20 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, ac
       return;
     }
 
-    msg.textContent = 'Pago enviado. Verificando en la red (1-2 minutos)...';
+    msg.textContent = 'Pago enviado. Esperando confirmacion de la red...';
 
-    const { error: verifyError } = await verifyEthereumPayment({ txHash, orderId });
+    const { error: verifyError } = await esperarConfirmacion(
+      { txHash, orderId },
+      {
+        onEspera: (intento) => {
+          msg.textContent = `Pago enviado. Esperando confirmacion de la red (${intento})...`;
+        },
+      },
+    );
+
     if (verifyError) {
       // La transaccion ya salio: el cliente no debe reintentar y pagar dos veces.
-      msg.textContent = `Tu pago se envio (${txHash.slice(0, 10)}...) pero no pudimos confirmarlo automaticamente. Escribenos con ese codigo.`;
+      msg.textContent = `${verifyError}. Tu pago quedo registrado como ${txHash.slice(0, 12)}... — escribenos con ese codigo antes de volver a intentar.`;
       return;
     }
 

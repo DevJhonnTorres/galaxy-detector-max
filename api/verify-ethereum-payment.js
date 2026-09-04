@@ -64,17 +64,27 @@ export default async function handler(request, response) {
     const provider = new ethers.JsonRpcProvider(rpc);
     const receipt = await provider.getTransactionReceipt(txHash);
 
+    // Recien enviada aun no esta en ningun bloque: eso no es un fallo, es que todavia
+    // no hay nada que leer. El navegador reintenta en unos segundos.
     if (!receipt) {
-      return response.status(400).json({ error: 'Transaction not found' });
+      return response.status(202).json({
+        pending: true,
+        message: 'La transaccion aun no se ha confirmado en la red',
+      });
     }
 
     if (receipt.status !== 1) {
-      return response.status(400).json({ error: 'Transaction failed' });
+      return response.status(400).json({
+        error: 'TX_REVERTED',
+        message: 'La red rechazo la transaccion. Suele ser saldo de USDC insuficiente.',
+      });
     }
 
-    // Verificar que la transacción va al contrato USDC
     if (receipt.to?.toLowerCase() !== usdc.toLowerCase()) {
-      return response.status(400).json({ error: 'Invalid transaction target' });
+      return response.status(400).json({
+        error: 'WRONG_CONTRACT',
+        message: 'La transaccion no va al contrato USDC configurado',
+      });
     }
 
     // Decodificar el evento Transfer para verificar el monto y destinatario
@@ -99,7 +109,10 @@ export default async function handler(request, response) {
     }
 
     if (!paymentValid) {
-      return response.status(400).json({ error: 'Payment not received to company wallet' });
+      return response.status(400).json({
+        error: 'WRONG_RECIPIENT',
+        message: 'La transferencia no llego a la wallet configurada',
+      });
     }
 
     const { data: order } = await supabaseAdmin
