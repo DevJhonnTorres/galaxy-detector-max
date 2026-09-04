@@ -1048,3 +1048,18 @@
   @media(min-width:960px){.productos-grid{grid-template-columns:1fr 1.4fr;}}
 
   #logout{display:inline-flex;}
+
+  .payment-methods{display:grid;gap:12px;margin-bottom:24px;}
+  .payment-option{position:relative;}
+  .payment-option input[type="radio"]{position:absolute;opacity:0;width:0;height:0;}
+  .payment-option label{
+    display:block;padding:16px;border:2px solid var(--line);border-radius:var(--radius);
+    cursor:pointer;transition:all 0.2s ease;
+  }
+  .payment-option input[type="radio"]:checked+label{
+    border-color:var(--gold-1);background-color:rgba(255,209,102,0.08);
+  }
+  .payment-option label strong{display:block;color:var(--paper);margin-bottom:4px;}
+  .payment-option label span{font-size:0.85rem;color:var(--paper-dim);}
+  .payment-details{margin-bottom:16px;}
+  #connectWallet:disabled{opacity:0.7;cursor:default;}

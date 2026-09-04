@@ -11,9 +11,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@rainbow-me/rainbowkit": "^2.1.5",
     "@supabase/supabase-js": "^2.45.0",
+    "@wagmi/core": "^2.14.5",
+    "ethers": "^6.13.2",
     "resend": "^3.5.0",
-    "stripe": "^22.6.0"
+    "stripe": "^22.6.0",
+    "wagmi": "^2.14.5"
   },
   "devDependencies": {
     "vitest": "^2.0.5"
