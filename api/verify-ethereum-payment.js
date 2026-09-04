@@ -1,6 +1,7 @@
 import { ethers } from 'ethers';
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 import { copToUsdc, usdcToUnits, USDC_DECIMALS } from '../src/copToUsdc.js';
+import { enModoPrueba, mensajeDePrueba } from './_lib/ethereumTestMode.js';
 
 // Configuración por red
 const ETHEREUM_NETWORK = process.env.ETHEREUM_NETWORK || 'sepolia';
@@ -30,22 +31,11 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'Method not allowed' });
   }
 
-  if (!COMPANY_WALLET || !ETHEREUM_RPC) {
-    return response.status(500).json({
-      error: 'Ethereum configuration missing',
-      details: 'Set ETHEREUM_RPC_URL and COMPANY_ETHEREUM_WALLET in .env',
-    });
-  }
+  const { txHash, orderId, signature } = request.body;
 
-  const { txHash, orderId } = request.body;
-
-  if (!txHash || !orderId) {
+  if (!orderId || (!txHash && !signature)) {
     return response.status(400).json({ error: 'Missing txHash or orderId' });
   }
-
-  const config = NETWORK_CONFIG[ETHEREUM_NETWORK] ?? NETWORK_CONFIG.sepolia;
-  const usdc = USDC_ADDRESS || config.usdc;
-  const rpc = ETHEREUM_RPC || config.rpc;
 
   let supabaseAdmin;
   try {
@@ -54,6 +44,21 @@ export default async function handler(request, response) {
     console.error('[verify-ethereum] configuracion incompleta:', err);
     return response.status(503).json({ error: 'CONFIG_MISSING', message: err.message });
   }
+
+  if (signature) {
+    return verificarFirmaDePrueba({ orderId, signature, supabaseAdmin, response });
+  }
+
+  if (!COMPANY_WALLET || !ETHEREUM_RPC) {
+    return response.status(500).json({
+      error: 'Ethereum configuration missing',
+      details: 'Set ETHEREUM_RPC_URL and COMPANY_ETHEREUM_WALLET in .env',
+    });
+  }
+
+  const config = NETWORK_CONFIG[ETHEREUM_NETWORK] ?? NETWORK_CONFIG.sepolia;
+  const usdc = USDC_ADDRESS || config.usdc;
+  const rpc = ETHEREUM_RPC || config.rpc;
 
   try {
     const provider = new ethers.JsonRpcProvider(rpc);
@@ -157,4 +162,54 @@ export default async function handler(request, response) {
       error: error.message || 'Failed to verify payment',
     });
   }
+}
+
+async function verificarFirmaDePrueba({ orderId, signature, supabaseAdmin, response }) {
+  if (!enModoPrueba()) {
+    return response.status(403).json({
+      error: 'TEST_MODE_DISABLED',
+      message: 'Este sitio no acepta pagos de prueba',
+    });
+  }
+
+  // El mensaje se reconstruye aqui con el orderId recibido en vez de aceptar el que
+  // mande el cliente: si no, una firma de un pedido serviria para saldar cualquier otro.
+  let firmante;
+  try {
+    firmante = ethers.verifyMessage(mensajeDePrueba(orderId), signature);
+  } catch (err) {
+    return response.status(400).json({ error: 'BAD_SIGNATURE', message: 'Firma invalida' });
+  }
+
+  const { data: order } = await supabaseAdmin
+    .from('orders')
+    .select('status')
+    .eq('id', orderId)
+    .single();
+
+  if (!order) {
+    return response.status(404).json({ error: 'Order not found' });
+  }
+  if (order.status === 'paid') {
+    return response.status(200).json({ ok: true, orderId, alreadyPaid: true });
+  }
+
+  // El prefijo deja la prueba a la vista en el panel: una orden saldada asi no se
+  // puede confundir con una venta cobrada de verdad.
+  const { error: updateError } = await supabaseAdmin
+    .from('orders')
+    .update({
+      status: 'paid',
+      payment_id: `prueba:${firmante}:${orderId}`,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', orderId)
+    .eq('status', 'pending');
+
+  if (updateError) {
+    console.error('[verify-ethereum] no se pudo marcar la prueba:', updateError);
+    return response.status(500).json({ error: 'Failed to update order' });
+  }
+
+  return response.status(200).json({ ok: true, orderId, testMode: true, firmante });
 }

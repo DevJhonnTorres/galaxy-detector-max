@@ -2,6 +2,7 @@ import { buildOrderFromCart } from './_lib/orderPricing.js';
 import { getSupabaseAdmin, describeServiceRoleKey } from './_lib/supabaseAdmin.js';
 import { createCheckoutSession } from './_lib/stripe.js';
 import { resolveSiteUrl } from './_lib/siteUrl.js';
+import { enModoPrueba } from './_lib/ethereumTestMode.js';
 
 const MAX_FIELD_LENGTH = 200;
 const CUSTOMER_FIELDS = ['nombre', 'telefono', 'correo'];
@@ -101,7 +102,7 @@ export default async function handler(req, res) {
   // El pago cripto se firma en la wallet del cliente: abrir una sesion de Stripe aqui
   // marcaria la orden como fallida cuando la pasarela no responde, sin razon.
   if (esCripto) {
-    res.status(200).json({ orderId: order.id });
+    res.status(200).json({ orderId: order.id, testMode: enModoPrueba() });
     return;
   }
 

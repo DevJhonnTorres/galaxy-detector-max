@@ -95,12 +95,35 @@ function encodeUSDCTransfer(to, amount) {
   return selector + paddedAddress + paddedAmount;
 }
 
-export async function verifyEthereumPayment(txHash, orderId) {
+// Modo prueba: firma un mensaje en vez de transferir. No mueve fondos ni cuesta gas,
+// asi que sirve para probar el flujo con la wallet vacia. El servidor decide si lo
+// acepta; aqui no se puede activar solo.
+export async function signTestPayment(orderId, account) {
+  if (!window.ethereum) {
+    return { error: 'MetaMask no está instalado' };
+  }
+  try {
+    const message = testPaymentMessage(orderId);
+    const signature = await window.ethereum.request({
+      method: 'personal_sign',
+      params: [message, account],
+    });
+    return { signature };
+  } catch (err) {
+    return { error: err.message || 'No se pudo firmar' };
+  }
+}
+
+export function testPaymentMessage(orderId) {
+  return `Galaxy Detector Max\nPrueba de pago (no transfiere fondos)\nPedido: ${orderId}`;
+}
+
+export async function verifyEthereumPayment(payload) {
   try {
     const response = await fetch('/api/verify-ethereum-payment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ txHash, orderId }),
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {

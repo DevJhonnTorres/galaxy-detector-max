@@ -6,6 +6,7 @@ import {
   switchToEthereum,
   sendUSDCPayment,
   verifyEthereumPayment,
+  signTestPayment,
 } from './walletConnect.js';
 import { copToUsdc } from './copToUsdc.js';
 
@@ -121,11 +122,11 @@ function setupPaymentMethods(form, product, qtyInput) {
       return;
     }
 
-    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn);
+    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, connectedAccount);
   });
 }
 
-async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn) {
+async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, account) {
   const formData = Object.fromEntries(new FormData(form).entries());
   const { ok: datosOk, errors } = validateCheckoutForm(formData);
   if (!datosOk) {
@@ -168,7 +169,32 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn) {
       return;
     }
 
-    const { orderId } = await orderResponse.json();
+    const { orderId, testMode } = await orderResponse.json();
+
+    // El servidor decide si esto es una prueba: firmar no mueve fondos, asi que el
+    // cliente no puede elegir esta rama para saldar su pedido sin pagar.
+    if (testMode) {
+      msg.textContent = 'Modo prueba: firma el mensaje en tu wallet (no se cobra nada)...';
+
+      const { signature, error: signError } = await signTestPayment(orderId, account);
+      if (signError) {
+        msg.textContent = signError;
+        cryptoBtn.disabled = false;
+        return;
+      }
+
+      const { error: testError } = await verifyEthereumPayment({ orderId, signature });
+      if (testError) {
+        msg.textContent = testError;
+        cryptoBtn.disabled = false;
+        return;
+      }
+
+      msg.textContent = 'Prueba confirmada. Redirigiendo...';
+      window.location.href = `/tienda/gracias.html?id=${orderId}`;
+      return;
+    }
+
     msg.textContent = `Confirma el pago de ${usdc} USDC en tu wallet...`;
 
     const { txHash, error: txError } = await sendUSDCPayment(COMPANY_WALLET, usdc, orderId);
@@ -180,7 +206,7 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn) {
 
     msg.textContent = 'Pago enviado. Verificando en la red (1-2 minutos)...';
 
-    const { error: verifyError } = await verifyEthereumPayment(txHash, orderId);
+    const { error: verifyError } = await verifyEthereumPayment({ txHash, orderId });
     if (verifyError) {
       // La transaccion ya salio: el cliente no debe reintentar y pagar dos veces.
       msg.textContent = `Tu pago se envio (${txHash.slice(0, 10)}...) pero no pudimos confirmarlo automaticamente. Escribenos con ese codigo.`;
