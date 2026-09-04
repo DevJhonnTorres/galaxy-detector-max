@@ -76,57 +76,59 @@ export async function mountBuy({ summaryEl, form, qtyInput, totalEl }) {
 }
 
 function setupPaymentMethods(form, product, qtyInput) {
-  const paymentRadios = form.querySelectorAll('input[name="paymentMethod"]');
-  const ethereumPayment = document.getElementById('ethereumPayment');
-  const stripePayment = document.getElementById('stripePayment');
-  const connectWalletBtn = document.getElementById('connectWallet');
+  const paymentStripeBtn = document.getElementById('paymentStripe');
+  const paymentEthereumBtn = document.getElementById('paymentEthereum');
+  const paymentNote = document.getElementById('paymentNote');
   const msg = form.querySelector('.checkout-msg');
   let connectedAccount = null;
 
-  paymentRadios.forEach((radio) => {
-    radio.addEventListener('change', (e) => {
-      if (e.target.value === 'ethereum') {
-        ethereumPayment.hidden = false;
-        stripePayment.hidden = true;
-      } else {
-        ethereumPayment.hidden = true;
-        stripePayment.hidden = false;
-      }
-    });
-  });
-
-  connectWalletBtn?.addEventListener('click', async (e) => {
+  paymentEthereumBtn?.addEventListener('click', async (e) => {
     e.preventDefault();
-    connectWalletBtn.disabled = true;
-    msg.textContent = 'Conectando wallet...';
+    paymentEthereumBtn.disabled = true;
+    paymentNote.textContent = 'Conectando wallet...';
 
     const { account, error: connectError } = await initializeWalletConnect();
     if (connectError) {
-      msg.textContent = connectError;
-      connectWalletBtn.disabled = false;
+      paymentNote.textContent = connectError;
+      paymentEthereumBtn.disabled = false;
       return;
     }
 
     const { ok: switched, error: switchError } = await switchToEthereum();
     if (switchError) {
-      msg.textContent = switchError;
-      connectWalletBtn.disabled = false;
+      paymentNote.textContent = switchError;
+      paymentEthereumBtn.disabled = false;
       return;
     }
 
     connectedAccount = account;
-    connectWalletBtn.textContent = `✓ Conectado: ${account.slice(0, 6)}...${account.slice(-4)}`;
-    connectWalletBtn.disabled = true;
-    msg.textContent = 'Wallet conectada. Completa el formulario y paga.';
+    paymentEthereumBtn.textContent = `✓ ${account.slice(0, 6)}...${account.slice(-4)}`;
+    paymentEthereumBtn.disabled = true;
+    paymentNote.textContent = 'Wallet conectada. Completa el formulario y confirma el pago.';
 
-    // Permitir pago cuando se envía el formulario
+    // Reemplazar el comportamiento del formulario para Ethereum
+    form.removeEventListener('submit', handleStripeSubmit);
     form.addEventListener('submit', async (submitEvent) => {
-      if (form.querySelector('input[name="paymentMethod"]:checked').value === 'ethereum') {
-        submitEvent.preventDefault();
-        await handleEthereumPayment(form, product, qtyInput, msg, connectedAccount);
-      }
+      submitEvent.preventDefault();
+      await handleEthereumPayment(form, product, qtyInput, msg, connectedAccount);
     });
   });
+
+  paymentStripeBtn?.addEventListener('click', async (e) => {
+    // Restaurar comportamiento normal de Stripe
+    paymentEthereumBtn.textContent = 'Ethereum (USDC)';
+    paymentEthereumBtn.disabled = false;
+    paymentNote.textContent = 'Pago seguro con tarjeta a través de Stripe. No guardamos los datos de tu tarjeta.';
+    connectedAccount = null;
+
+    form.removeEventListener('submit', handleStripeSubmit);
+    form.addEventListener('submit', handleStripeSubmit);
+  });
+
+  async function handleStripeSubmit(submitEvent) {
+    // Este será el manejador por defecto para Stripe
+    // Se ejecutará automáticamente cuando no hay Ethereum activo
+  }
 }
 
 async function handleEthereumPayment(form, product, qtyInput, msg, account) {

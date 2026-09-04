@@ -32,13 +32,6 @@ export function mountCheckoutPage(form, { getItems, emptyMessage = 'No hay nada 
       return;
     }
 
-    // Verificar si se eligió pago con Ethereum (no procesar Stripe aquí)
-    const paymentMethod = form.querySelector('input[name="paymentMethod"]:checked')?.value;
-    if (paymentMethod === 'ethereum') {
-      // El pago con Ethereum se maneja en setupPaymentMethods
-      return;
-    }
-
     // Bloquear el boton evita el doble clic que crearia dos pedidos por una compra.
     submitButtons.forEach((b) => { b.disabled = true; });
     msg.textContent = 'Procesando pedido...';

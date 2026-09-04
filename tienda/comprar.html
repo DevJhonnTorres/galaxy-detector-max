@@ -105,36 +105,12 @@
 
         <h2 class="buy-pay-title">Método de pago</h2>
 
-        <div class="payment-methods">
-          <div class="payment-option">
-            <input type="radio" id="payStripe" name="paymentMethod" value="stripe" checked>
-            <label for="payStripe">
-              <strong>Tarjeta de crédito</strong>
-              <span>Pago seguro con Stripe</span>
-            </label>
-          </div>
-          <div class="payment-option">
-            <input type="radio" id="payEthereum" name="paymentMethod" value="ethereum">
-            <label for="payEthereum">
-              <strong>Ethereum (USDC)</strong>
-              <span>Rápido y sin comisiones (requiere MetaMask)</span>
-            </label>
-          </div>
+        <div class="buy-pay">
+          <button type="submit" class="btn btn-gold" id="paymentStripe">Tarjeta de crédito</button>
+          <button type="button" class="btn btn-gold" id="paymentEthereum">Ethereum (USDC)</button>
         </div>
 
-        <div id="stripePayment" class="payment-details">
-          <p class="buy-pay-note">Pago seguro con tarjeta a través de Stripe. No guardamos los datos de tu tarjeta.</p>
-          <div class="buy-pay">
-            <button type="submit" class="btn btn-gold">Ir a pagar</button>
-          </div>
-        </div>
-
-        <div id="ethereumPayment" class="payment-details" hidden>
-          <p class="buy-pay-note" id="ethereumNote">Necesitas MetaMask u otra wallet de Ethereum. Pagarás con USDC en Ethereum.</p>
-          <div class="buy-pay">
-            <button type="button" id="connectWallet" class="btn btn-gold">Conectar wallet</button>
-          </div>
-        </div>
+        <p class="buy-pay-note" id="paymentNote">Pago seguro con tarjeta a través de Stripe. No guardamos los datos de tu tarjeta.</p>
 
         <p class="checkout-msg"></p>
       </form>
