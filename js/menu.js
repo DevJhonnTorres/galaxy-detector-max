@@ -17,21 +17,37 @@
   boton.innerHTML = '<span></span><span></span><span></span>';
   nav.appendChild(boton);
 
-  // El CTA se duplica dentro del menu: en movil la barra no tiene sitio para el, y
-  // sin el no habria forma de llegar a comprar desde el telefono.
+  // El CTA se duplica dentro del menu porque en movil la barra no tiene sitio para
+  // el, y sin el no habria forma de llegar a comprar desde el telefono.
+  //
+  // La copia se crea solo cuando el menu esta activo, en vez de existir siempre y
+  // taparse con CSS: si la hoja de estilos llega cacheada o tarda, un `display:none`
+  // pendiente deja dos botones identicos a la vista en escritorio.
+  const esMovil = () => window.matchMedia('(max-width: 860px)').matches;
   const cta = nav.querySelector('.nav-cta');
-  if (cta && !links.querySelector('.menu-cta')) {
-    const copia = cta.cloneNode(true);
-    copia.classList.remove('nav-cta');
-    copia.classList.add('menu-cta');
-    links.appendChild(copia);
-  }
 
-  const cerrar = () => {
+  const sincronizarCta = () => {
+    const existente = links.querySelector('.menu-cta');
+    if (esMovil()) {
+      if (cta && !existente) {
+        const copia = cta.cloneNode(true);
+        copia.classList.remove('nav-cta');
+        copia.classList.add('menu-cta');
+        copia.addEventListener('click', () => cerrar());
+        links.appendChild(copia);
+      }
+    } else if (existente) {
+      existente.remove();
+    }
+  };
+
+  function cerrar() {
     links.classList.remove('abierto');
     boton.setAttribute('aria-expanded', 'false');
     boton.setAttribute('aria-label', 'Abrir menú');
-  };
+  }
+
+  sincronizarCta();
 
   boton.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -54,5 +70,6 @@
   // dejar el scroll bloqueado tras girar el telefono.
   window.matchMedia('(min-width: 861px)').addEventListener('change', (e) => {
     if (e.matches) cerrar();
+    sincronizarCta();
   });
 })();
