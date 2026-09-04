@@ -4,12 +4,13 @@ import { mountBuyPage, validateCheckoutForm } from './checkout.js';
 import {
   initializeWalletConnect,
   switchToEthereum,
-  sendUSDCPayment,
+  enviarPagoCripto,
   verifyEthereumPayment,
   esperarConfirmacion,
   signTestPayment,
 } from './walletConnect.js';
 import { copToUsdc } from './copToUsdc.js';
+import { MONEDAS, monedasDisponibles } from './monedasCripto.js';
 
 const COMPANY_WALLET = '0x25C78aB3c1B399958C2709f72B3DE9E10f15739b';
 
@@ -85,16 +86,38 @@ function setupPaymentMethods(form, product, qtyInput) {
   const msg = form.querySelector('.checkout-msg');
   if (!cryptoBtn) return;
 
+  const selector = document.getElementById('monedaCripto');
+  const cajaMoneda = document.getElementById('cryptoMoneda');
   let connectedAccount = null;
 
-  const precioUsdc = () => copToUsdc(product.price * Math.max(1, Number(qtyInput.value) || 1));
+  for (const moneda of monedasDisponibles()) {
+    const opcion = document.createElement('option');
+    opcion.value = moneda.simbolo;
+    opcion.textContent = `${moneda.simbolo} — ${moneda.nombre}`;
+    selector?.append(opcion);
+  }
+
+  const totalCop = () => product.price * Math.max(1, Number(qtyInput.value) || 1);
+
+  // Con una stablecoin el importe se sabe aqui mismo (vale un dolar), pero el de ETH
+  // depende del mercado y lo fija el servidor al crear la orden: prometer una cifra
+  // ahora seria ensenar una y cobrar otra.
+  const textoBoton = () => {
+    const simbolo = selector?.value || 'USDC';
+    const moneda = MONEDAS[simbolo];
+    return moneda?.estable
+      ? `Pagar ${copToUsdc(totalCop())} ${simbolo}`
+      : `Pagar en ${simbolo}`;
+  };
+
+  const refrescar = () => {
+    if (connectedAccount) cryptoBtn.textContent = textoBoton();
+  };
+  qtyInput.addEventListener('input', refrescar);
+  selector?.addEventListener('change', refrescar);
 
   // El boton cobra al segundo clic: conectar la wallet y firmar el pago son dos
   // permisos distintos en MetaMask, y juntarlos deja al cliente sin ver cuanto paga.
-  qtyInput.addEventListener('input', () => {
-    if (connectedAccount) cryptoBtn.textContent = `Pagar ${precioUsdc()} USDC`;
-  });
-
   cryptoBtn.addEventListener('click', async (event) => {
     event.preventDefault();
 
@@ -118,16 +141,17 @@ function setupPaymentMethods(form, product, qtyInput) {
 
       connectedAccount = account;
       cryptoBtn.disabled = false;
-      cryptoBtn.textContent = `Pagar ${precioUsdc()} USDC`;
-      msg.textContent = `Wallet ${account.slice(0, 6)}...${account.slice(-4)} conectada. Completa tus datos y pulsa "Pagar".`;
+      if (cajaMoneda) cajaMoneda.hidden = false;
+      cryptoBtn.textContent = textoBoton();
+      msg.textContent = `Wallet ${account.slice(0, 6)}...${account.slice(-4)} conectada en Base. Completa tus datos y pulsa "Pagar".`;
       return;
     }
 
-    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, connectedAccount);
+    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, connectedAccount, selector?.value || 'USDC');
   });
 }
 
-async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, account) {
+async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, account, simbolo) {
   const formData = Object.fromEntries(new FormData(form).entries());
   const { ok: datosOk, errors } = validateCheckoutForm(formData);
   if (!datosOk) {
@@ -136,7 +160,6 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, ac
   }
 
   const qty = Math.max(1, Number(qtyInput.value) || 1);
-  const usdc = copToUsdc(product.price * qty);
 
   cryptoBtn.disabled = true;
   msg.textContent = 'Creando orden...';
@@ -147,6 +170,7 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, ac
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         paymentMethod: 'ethereum',
+        currency: simbolo,
         items: [{ productId: product.id, qty }],
         customer: {
           nombre: formData.nombre,
@@ -170,7 +194,7 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, ac
       return;
     }
 
-    const { orderId, testMode } = await orderResponse.json();
+    const { orderId, testMode, currency, amount } = await orderResponse.json();
 
     // El servidor decide si esto es una prueba: firmar no mueve fondos, asi que el
     // cliente no puede elegir esta rama para saldar su pedido sin pagar.
@@ -196,9 +220,11 @@ async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, ac
       return;
     }
 
-    msg.textContent = `Confirma el pago de ${usdc} USDC en tu wallet...`;
+    // Se cobra el importe que fijo el servidor, no uno recalculado aqui: si el precio
+    // de ETH se movio entre la creacion de la orden y este momento, manda el grabado.
+    msg.textContent = `Confirma el pago de ${amount} ${currency} en tu wallet...`;
 
-    const { txHash, error: txError } = await sendUSDCPayment(COMPANY_WALLET, usdc, orderId);
+    const { txHash, error: txError } = await enviarPagoCripto(COMPANY_WALLET, amount, currency, orderId);
     if (txError) {
       msg.textContent = txError;
       cryptoBtn.disabled = false;

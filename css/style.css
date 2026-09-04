@@ -755,6 +755,12 @@
   .buy-pay-title{margin-top:32px;padding-top:26px;border-top:1px solid var(--line);}
   .buy-pay{display:grid;gap:12px;}
   @media(min-width:520px){.buy-pay{grid-template-columns:1fr 1fr;}}
+  .crypto-moneda{margin-top:16px;}
+  .crypto-moneda label{display:block;margin-bottom:6px;font-size:0.85rem;color:var(--paper-dim);}
+  .crypto-moneda select{
+    width:100%;padding:12px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--ink-2);color:var(--paper);font:inherit;
+  }
   .buy-pay .btn{justify-content:center;}
   .buy-form .checkout-msg{margin-top:16px;font-size:0.93rem;color:var(--paper-dim);min-height:1.2em;}
 

@@ -1,28 +1,12 @@
 import { ethers } from 'ethers';
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
-import { copToUsdc, usdcToUnits, USDC_DECIMALS } from '../src/copToUsdc.js';
 import { enModoPrueba, mensajeDePrueba } from './_lib/ethereumTestMode.js';
+import { MONEDAS, aUnidadesMinimas, desdeUnidadesMinimas } from '../src/monedasCripto.js';
 
-// Configuración por red
-const ETHEREUM_NETWORK = process.env.ETHEREUM_NETWORK || 'sepolia';
-const ETHEREUM_RPC = process.env.ETHEREUM_RPC_URL;
+const ETHEREUM_RPC = process.env.ETHEREUM_RPC_URL || 'https://mainnet.base.org';
 const COMPANY_WALLET = process.env.COMPANY_ETHEREUM_WALLET;
-const USDC_ADDRESS = process.env.USDC_ADDRESS;
 
-const NETWORK_CONFIG = {
-  sepolia: {
-    name: 'Sepolia Testnet',
-    usdc: '0x1c7D4B196Cb0C6f48759ceD837DFC6D7d57AC20C',
-    rpc: process.env.ETHEREUM_RPC_URL || 'https://rpc.sepolia.org',
-  },
-  mainnet: {
-    name: 'Ethereum Mainnet',
-    usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-    rpc: process.env.ETHEREUM_RPC_URL || 'https://eth.llamarpc.com',
-  },
-};
-
-const USDC_ABI = [
+const ERC20_ABI = [
   'event Transfer(address indexed from, address indexed to, uint256 value)',
 ];
 
@@ -49,19 +33,38 @@ export default async function handler(request, response) {
     return verificarFirmaDePrueba({ orderId, signature, supabaseAdmin, response });
   }
 
-  if (!COMPANY_WALLET || !ETHEREUM_RPC) {
+  if (!COMPANY_WALLET) {
     return response.status(500).json({
       error: 'Ethereum configuration missing',
-      details: 'Set ETHEREUM_RPC_URL and COMPANY_ETHEREUM_WALLET in .env',
+      details: 'Set COMPANY_ETHEREUM_WALLET in .env',
     });
   }
 
-  const config = NETWORK_CONFIG[ETHEREUM_NETWORK] ?? NETWORK_CONFIG.sepolia;
-  const usdc = USDC_ADDRESS || config.usdc;
-  const rpc = ETHEREUM_RPC || config.rpc;
-
   try {
-    const provider = new ethers.JsonRpcProvider(rpc);
+    // La orden manda: moneda e importe se fijaron al crearla, asi que lo que diga el
+    // navegador aqui es irrelevante para decidir si el pago alcanza.
+    const { data: order } = await supabaseAdmin
+      .from('orders')
+      .select('total, status, crypto_currency, crypto_amount')
+      .eq('id', orderId)
+      .single();
+
+    if (!order) {
+      return response.status(404).json({ error: 'Order not found' });
+    }
+    if (order.status === 'paid') {
+      return response.status(200).json({ ok: true, orderId, alreadyPaid: true });
+    }
+
+    const moneda = MONEDAS[order.crypto_currency];
+    if (!moneda || !order.crypto_amount) {
+      return response.status(400).json({
+        error: 'ORDER_WITHOUT_PRICE',
+        message: 'La orden no tiene importe en cripto grabado',
+      });
+    }
+
+    const provider = new ethers.JsonRpcProvider(ETHEREUM_RPC);
     const receipt = await provider.getTransactionReceipt(txHash);
 
     // Recien enviada aun no esta en ningun bloque: eso no es un fallo, es que todavia
@@ -76,67 +79,23 @@ export default async function handler(request, response) {
     if (receipt.status !== 1) {
       return response.status(400).json({
         error: 'TX_REVERTED',
-        message: 'La red rechazo la transaccion. Suele ser saldo de USDC insuficiente.',
+        message: `La red rechazo la transaccion. Suele ser saldo de ${moneda.simbolo} insuficiente.`,
       });
     }
 
-    if (receipt.to?.toLowerCase() !== usdc.toLowerCase()) {
-      return response.status(400).json({
-        error: 'WRONG_CONTRACT',
-        message: 'La transaccion no va al contrato USDC configurado',
-      });
+    const esperado = aUnidadesMinimas(order.crypto_amount, moneda.decimales);
+    const { recibido, error: lecturaError } = moneda.nativa
+      ? await leerPagoNativo(provider, txHash)
+      : leerPagoToken(receipt, moneda);
+
+    if (lecturaError) {
+      return response.status(400).json({ error: 'WRONG_RECIPIENT', message: lecturaError });
     }
 
-    // Decodificar el evento Transfer para verificar el monto y destinatario
-    const iface = new ethers.Interface(USDC_ABI);
-    let paymentValid = false;
-    let amountReceived = 0n;
-
-    for (const log of receipt.logs) {
-      try {
-        const event = iface.parseLog(log);
-        if (
-          event.name === 'Transfer' &&
-          event.args.to.toLowerCase() === COMPANY_WALLET.toLowerCase()
-        ) {
-          paymentValid = true;
-          amountReceived = event.args.value;
-          break;
-        }
-      } catch (e) {
-        // No es un evento Transfer, continuar
-      }
-    }
-
-    if (!paymentValid) {
-      return response.status(400).json({
-        error: 'WRONG_RECIPIENT',
-        message: 'La transferencia no llego a la wallet configurada',
-      });
-    }
-
-    const { data: order } = await supabaseAdmin
-      .from('orders')
-      .select('total, status')
-      .eq('id', orderId)
-      .single();
-
-    if (!order) {
-      return response.status(404).json({ error: 'Order not found' });
-    }
-
-    if (order.status === 'paid') {
-      return response.status(200).json({ ok: true, orderId, alreadyPaid: true });
-    }
-
-    // El total esta en COP y lo recibido en USDC: compararlos sin convertir daria
-    // por bueno cualquier pago, porque 3.000.000 COP se leerian como 3.000.000 USDC.
-    const expectedAmount = usdcToUnits(copToUsdc(order.total));
-
-    if (amountReceived < expectedAmount) {
+    if (recibido < esperado) {
       return response.status(400).json({
         error: 'INSUFFICIENT_PAYMENT',
-        message: `Se esperaban ${copToUsdc(order.total)} USDC y llegaron ${Number(amountReceived) / 10 ** USDC_DECIMALS}`,
+        message: `Se esperaban ${order.crypto_amount} ${moneda.simbolo} y llegaron ${desdeUnidadesMinimas(recibido, moneda.decimales)}`,
       });
     }
 
@@ -165,9 +124,9 @@ export default async function handler(request, response) {
 
     return response.status(200).json({
       ok: true,
-      message: 'Payment verified successfully',
       orderId,
-      amountReceived: Number(amountReceived) / Math.pow(10, USDC_DECIMALS),
+      currency: moneda.simbolo,
+      amountReceived: desdeUnidadesMinimas(recibido, moneda.decimales),
     });
   } catch (error) {
     console.error('Error verifying payment:', error);
@@ -175,6 +134,43 @@ export default async function handler(request, response) {
       error: error.message || 'Failed to verify payment',
     });
   }
+}
+
+// ETH nativo no emite ningun evento: el importe viaja en el campo `value` de la
+// transaccion, asi que hay que leer la transaccion misma y no los logs del recibo.
+async function leerPagoNativo(provider, txHash) {
+  const tx = await provider.getTransaction(txHash);
+  if (!tx) {
+    return { recibido: 0n, error: 'No se pudo leer la transaccion' };
+  }
+  if (tx.to?.toLowerCase() !== COMPANY_WALLET.toLowerCase()) {
+    return { recibido: 0n, error: 'El ETH no llego a la wallet configurada' };
+  }
+  return { recibido: tx.value };
+}
+
+// Un token si emite Transfer, y ahi van destinatario e importe. Se exige ademas que
+// el log venga del contrato de esa moneda: cualquiera puede emitir un Transfer con
+// el mismo formato desde un contrato propio y hacerlo pasar por un pago.
+function leerPagoToken(receipt, moneda) {
+  const iface = new ethers.Interface(ERC20_ABI);
+
+  for (const log of receipt.logs) {
+    if (log.address.toLowerCase() !== moneda.contrato.toLowerCase()) continue;
+    try {
+      const evento = iface.parseLog(log);
+      if (
+        evento.name === 'Transfer' &&
+        evento.args.to.toLowerCase() === COMPANY_WALLET.toLowerCase()
+      ) {
+        return { recibido: evento.args.value };
+      }
+    } catch {
+      // El log no es un Transfer: se ignora y se sigue con el siguiente.
+    }
+  }
+
+  return { recibido: 0n, error: `La transferencia de ${moneda.simbolo} no llego a la wallet configurada` };
 }
 
 async function verificarFirmaDePrueba({ orderId, signature, supabaseAdmin, response }) {

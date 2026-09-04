@@ -3,6 +3,8 @@ import { getSupabaseAdmin, describeServiceRoleKey } from './_lib/supabaseAdmin.j
 import { createCheckoutSession } from './_lib/stripe.js';
 import { resolveSiteUrl } from './_lib/siteUrl.js';
 import { enModoPrueba } from './_lib/ethereumTestMode.js';
+import { importeACobrar } from './_lib/precioCripto.js';
+import { esMonedaValida } from '../src/monedasCripto.js';
 
 const MAX_FIELD_LENGTH = 200;
 const CUSTOMER_FIELDS = ['nombre', 'telefono', 'correo'];
@@ -25,8 +27,13 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { items, customer, shipping, paymentMethod } = req.body || {};
+  const { items, customer, shipping, paymentMethod, currency } = req.body || {};
   const esCripto = paymentMethod === 'ethereum';
+
+  if (esCripto && !esMonedaValida(currency)) {
+    res.status(400).json({ error: 'INVALID_CURRENCY', message: `Moneda no soportada: ${currency}` });
+    return;
+  }
 
   if (!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: 'EMPTY_CART', message: 'El carrito esta vacio' });
@@ -102,7 +109,36 @@ export default async function handler(req, res) {
   // El pago cripto se firma en la wallet del cliente: abrir una sesion de Stripe aqui
   // marcaria la orden como fallida cuando la pasarela no responde, sin razon.
   if (esCripto) {
-    res.status(200).json({ orderId: order.id, testMode: enModoPrueba() });
+    // El importe lo fija el servidor y queda grabado en la orden. Si lo calculara el
+    // navegador, bastaria con declarar un precio inventado de ETH para pagar centavos:
+    // la verificacion compara contra este numero, no contra lo que diga el cliente.
+    const { cantidad, moneda, error: precioError } = await importeACobrar(priced.total, currency);
+
+    if (precioError) {
+      await supabase
+        .from('orders')
+        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .eq('id', order.id);
+      res.status(503).json({ error: 'PRICE_UNAVAILABLE', message: precioError });
+      return;
+    }
+
+    await supabase
+      .from('orders')
+      .update({
+        crypto_currency: currency,
+        crypto_amount: String(cantidad),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', order.id);
+
+    res.status(200).json({
+      orderId: order.id,
+      testMode: enModoPrueba(),
+      currency,
+      amount: cantidad,
+      decimals: moneda.decimales,
+    });
     return;
   }
 

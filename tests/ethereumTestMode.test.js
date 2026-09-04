@@ -18,28 +18,47 @@ describe('enModoPrueba', () => {
     expect(enModoPrueba()).toBe(false);
   });
 
-  it('se enciende solo con el valor exacto', () => {
+  it('se enciende solo con el valor exacto, y en una testnet', () => {
+    process.env.ETHEREUM_NETWORK = 'sepolia';
     process.env.ETHEREUM_TEST_MODE = 'true';
     expect(enModoPrueba()).toBe(true);
   });
 
   it('no lo encienden valores parecidos', () => {
+    process.env.ETHEREUM_NETWORK = 'sepolia';
     for (const valor of ['1', 'yes', 'TRUE', 'si', '']) {
       process.env.ETHEREUM_TEST_MODE = valor;
       expect(enModoPrueba()).toBe(false);
     }
   });
 
-  it('queda bloqueado en mainnet aunque este encendido', () => {
+  it('queda bloqueado en toda red con dinero real, aunque este encendido', () => {
     process.env.ETHEREUM_TEST_MODE = 'true';
-    process.env.ETHEREUM_NETWORK = 'mainnet';
+    for (const red of ['mainnet', 'base', 'arbitrum', 'polygon']) {
+      process.env.ETHEREUM_NETWORK = red;
+      expect(enModoPrueba()).toBe(false);
+    }
+  });
+
+  // Una red que nadie declaro como testnet se trata como red de verdad: es preferible
+  // no poder probar a dar por pagado un pedido que nadie pago.
+  it('bloquea tambien una red desconocida', () => {
+    process.env.ETHEREUM_TEST_MODE = 'true';
+    process.env.ETHEREUM_NETWORK = 'red-que-no-existe';
     expect(enModoPrueba()).toBe(false);
   });
 
-  it('sigue disponible en sepolia', () => {
+  it('sin ETHEREUM_NETWORK asume produccion y no se enciende', () => {
     process.env.ETHEREUM_TEST_MODE = 'true';
-    process.env.ETHEREUM_NETWORK = 'sepolia';
-    expect(enModoPrueba()).toBe(true);
+    expect(enModoPrueba()).toBe(false);
+  });
+
+  it('sigue disponible en las testnets declaradas', () => {
+    process.env.ETHEREUM_TEST_MODE = 'true';
+    for (const red of ['sepolia', 'base-sepolia']) {
+      process.env.ETHEREUM_NETWORK = red;
+      expect(enModoPrueba()).toBe(true);
+    }
   });
 });
 
