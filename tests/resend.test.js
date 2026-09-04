@@ -17,7 +17,7 @@ describe('sendOrderPaidEmail', () => {
     const { sendOrderPaidEmail } = await import('../api/_lib/resend.js');
     await sendOrderPaidEmail({
       orderId: 'order-1',
-      items: [{ name: 'Galaxy Detector Max', price: 2500000, qty: 1 }],
+      items: [{ name: 'Galaxy Detector', price: 2500000, qty: 1 }],
       customer: { nombre: 'Ana', telefono: '3001234567', correo: 'ana@example.com' },
       shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima' },
       total: 2500000,
@@ -69,7 +69,7 @@ describe('sendOrderPaidEmail', () => {
 describe('sendCustomerReceiptEmail', () => {
   const pedido = {
     orderId: '11111111-2222-3333-4444-abcdef123456',
-    items: [{ name: 'Galaxy Detector Max', price: 300000, qty: 2 }],
+    items: [{ name: 'Galaxy Detector', price: 300000, qty: 2 }],
     customer: { nombre: 'Ana', telefono: '3001234567', correo: 'ana@example.com' },
     shipping: { direccion: 'Calle 1', ciudad: 'Ibague', departamento: 'Tolima', pais: 'Colombia' },
     total: 600000,
@@ -83,7 +83,7 @@ describe('sendCustomerReceiptEmail', () => {
     expect(enviado.to).toBe('ana@example.com');
     expect(enviado.subject).toContain('EF123456');
     expect(enviado.html).toContain('Ana');
-    expect(enviado.html).toContain('Galaxy Detector Max');
+    expect(enviado.html).toContain('Galaxy Detector');
     expect(enviado.html).toContain('600.000');
     expect(enviado.html).toContain('Calle 1');
     expect(enviado.html).toContain('https://tienda.example/tienda/gracias.html?id=11111111-2222-3333-4444-abcdef123456');

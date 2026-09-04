@@ -1,29 +1,59 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://galaxydetector.com/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/product-full.jpg</image:loc>
+      <image:title>Galaxy Detector</image:title>
+      <image:caption>Detector de metales Galaxy Detector con deteccion estatica</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/hero.jpg</image:loc>
+      <image:title>Galaxy Detector en campo</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://galaxydetector.com/tecnologia.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/infografia.jpg</image:loc>
+      <image:title>Como funciona la deteccion estatica</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://galaxydetector.com/caracteristicas.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/panel.jpg</image:loc>
+      <image:title>Panel de control del Galaxy Detector</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://galaxydetector.com/tienda/comprar.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/product-full.jpg</image:loc>
+      <image:title>Comprar Galaxy Detector</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://galaxydetector.com/galeria.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/river.jpg</image:loc>
+      <image:title>Galaxy Detector explorando rios</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://galaxydetector.com/images/product-full.jpg</image:loc>
+      <image:title>Galaxy Detector completo</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://galaxydetector.com/testimonios.html</loc>

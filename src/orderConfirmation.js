@@ -79,7 +79,7 @@ export function renderOrderSummary(order) {
         <div class="r-brand">
           <img src="../images/logo.jpg" alt="">
           <div>
-            <strong>GALAXY DETECTOR MAX</strong>
+            <strong>GALAXY DETECTOR</strong>
             <span>Technology of other world</span>
           </div>
         </div>

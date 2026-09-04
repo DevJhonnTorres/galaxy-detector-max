@@ -1,4 +1,4 @@
-# Puesta en marcha — Galaxy Detector Max Ecommerce
+# Puesta en marcha — Galaxy Detector Ecommerce
 
 ## 1. Supabase (base de datos y login admin)
 1. Entra a https://supabase.com y crea un proyecto nuevo (plan gratuito). Guarda la contrasena
@@ -53,7 +53,7 @@ los datos de envío a `NOTIFY_EMAIL_TO`.
 1. Crea una cuenta gratis en https://resend.com.
 2. Copia tu API key a `RESEND_API_KEY`.
 3. **Verifica un dominio propio** en https://resend.com/domains y pon el remitente en
-   `MAIL_FROM` (por ejemplo `Galaxy Detector Max <pedidos@galaxydetector.com>`).
+   `MAIL_FROM` (por ejemplo `Galaxy Detector <pedidos@galaxydetector.com>`).
 
    ⚠️ Esto no es opcional si quieres que el cliente reciba su recibo. Con el remitente de
    pruebas `onboarding@resend.dev`, Resend **solo** entrega correos a la dirección con la que

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildOrderFromCart } from '../api/_lib/orderPricing.js';
 
 const productsById = {
-  p1: { name: 'Galaxy Detector Max', price: 2500000, stock: 5, active: true },
+  p1: { name: 'Galaxy Detector', price: 2500000, stock: 5, active: true },
   p2: { name: 'Bobina extra', price: 300000, stock: 0, active: true },
   p3: { name: 'Descontinuado', price: 100000, stock: 10, active: false },
 };
@@ -13,7 +13,7 @@ describe('buildOrderFromCart', () => {
     expect(result.ok).toBe(true);
     expect(result.total).toBe(5000000);
     expect(result.items).toEqual([
-      { productId: 'p1', name: 'Galaxy Detector Max', price: 2500000, qty: 2 },
+      { productId: 'p1', name: 'Galaxy Detector', price: 2500000, qty: 2 },
     ]);
   });
 
@@ -64,7 +64,7 @@ describe('buildOrderFromCart', () => {
     );
     expect(result.ok).toBe(true);
     expect(result.items).toEqual([
-      { productId: 'p1', name: 'Galaxy Detector Max', price: 2500000, qty: 3 },
+      { productId: 'p1', name: 'Galaxy Detector', price: 2500000, qty: 3 },
     ]);
     expect(result.total).toBe(7500000);
   });
