@@ -24,7 +24,8 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { items, customer, shipping } = req.body || {};
+  const { items, customer, shipping, paymentMethod } = req.body || {};
+  const esCripto = paymentMethod === 'ethereum';
 
   if (!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: 'EMPTY_CART', message: 'El carrito esta vacio' });
@@ -84,7 +85,7 @@ export default async function handler(req, res) {
       shipping: pickFields(shipping, SHIPPING_FIELDS),
       total: priced.total,
       status: 'pending',
-      payment_method: 'stripe',
+      payment_method: esCripto ? 'ethereum' : 'stripe',
     })
     .select()
     .single();
@@ -94,6 +95,13 @@ export default async function handler(req, res) {
     // ven identicos con un mensaje generico, y los logs de Vercel no siempre estan a mano.
     console.error('[create-order] no se pudo guardar el pedido:', insertError);
     res.status(502).json({ error: 'DB_ERROR', message: `Al guardar el pedido: ${insertError?.message ?? 'sin fila devuelta'}` });
+    return;
+  }
+
+  // El pago cripto se firma en la wallet del cliente: abrir una sesion de Stripe aqui
+  // marcaria la orden como fallida cuando la pasarela no responde, sin razon.
+  if (esCripto) {
+    res.status(200).json({ orderId: order.id });
     return;
   }
 

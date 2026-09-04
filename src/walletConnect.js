@@ -1,9 +1,10 @@
+import { usdcToUnits } from './copToUsdc.js';
+
 // Cambiar a '0xaa36a7' para Sepolia testnet, '0x1' para mainnet
 const ETHEREUM_NETWORK = '0xaa36a7'; // Sepolia
 const SEPOLIA_USDC = '0x1c7D4B196Cb0C6f48759ceD837DFC6D7d57AC20C';
 const MAINNET_USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 const USDC_ADDRESS = SEPOLIA_USDC; // Cambiar a MAINNET_USDC en producción
-const USDC_DECIMALS = 6;
 
 export async function initializeWalletConnect() {
   if (!window.ethereum) {
@@ -65,8 +66,7 @@ export async function sendUSDCPayment(toAddress, usdcAmount, orderId) {
   }
 
   try {
-    // Convertir monto a USDC (6 decimales)
-    const amountInWei = BigInt(Math.floor(usdcAmount * Math.pow(10, USDC_DECIMALS)));
+    const amountInWei = usdcToUnits(usdcAmount);
 
     const tx = {
       from: (await window.ethereum.request({ method: 'eth_accounts' }))[0],

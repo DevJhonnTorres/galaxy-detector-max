@@ -1,12 +1,13 @@
 import { supabase } from './supabase-client.js';
 import { escapeHtml } from './escapeHtml.js';
-import { mountBuyPage } from './checkout.js';
+import { mountBuyPage, validateCheckoutForm } from './checkout.js';
 import {
   initializeWalletConnect,
   switchToEthereum,
   sendUSDCPayment,
   verifyEthereumPayment,
 } from './walletConnect.js';
+import { copToUsdc } from './copToUsdc.js';
 
 const COMPANY_WALLET = '0x25C78aB3c1B399958C2709f72B3DE9E10f15739b';
 
@@ -78,47 +79,64 @@ export async function mountBuy({ summaryEl, form, qtyInput, totalEl }) {
 }
 
 function setupPaymentMethods(form, product, qtyInput) {
-  const paymentEthereumBtn = document.getElementById('paymentEthereum');
+  const cryptoBtn = document.getElementById('paymentEthereum');
   const msg = form.querySelector('.checkout-msg');
+  if (!cryptoBtn) return;
+
   let connectedAccount = null;
 
-  paymentEthereumBtn?.addEventListener('click', async (e) => {
-    e.preventDefault();
-    paymentEthereumBtn.disabled = true;
-    msg.textContent = 'Conectando wallet...';
+  const precioUsdc = () => copToUsdc(product.price * Math.max(1, Number(qtyInput.value) || 1));
 
-    const { account, error: connectError } = await initializeWalletConnect();
-    if (connectError) {
-      msg.textContent = connectError;
-      paymentEthereumBtn.disabled = false;
+  // El boton cobra al segundo clic: conectar la wallet y firmar el pago son dos
+  // permisos distintos en MetaMask, y juntarlos deja al cliente sin ver cuanto paga.
+  qtyInput.addEventListener('input', () => {
+    if (connectedAccount) cryptoBtn.textContent = `Pagar ${precioUsdc()} USDC`;
+  });
+
+  cryptoBtn.addEventListener('click', async (event) => {
+    event.preventDefault();
+
+    if (!connectedAccount) {
+      cryptoBtn.disabled = true;
+      msg.textContent = 'Conectando wallet...';
+
+      const { account, error: connectError } = await initializeWalletConnect();
+      if (connectError) {
+        msg.textContent = connectError;
+        cryptoBtn.disabled = false;
+        return;
+      }
+
+      const { error: switchError } = await switchToEthereum();
+      if (switchError) {
+        msg.textContent = switchError;
+        cryptoBtn.disabled = false;
+        return;
+      }
+
+      connectedAccount = account;
+      cryptoBtn.disabled = false;
+      cryptoBtn.textContent = `Pagar ${precioUsdc()} USDC`;
+      msg.textContent = `Wallet ${account.slice(0, 6)}...${account.slice(-4)} conectada. Completa tus datos y pulsa "Pagar".`;
       return;
     }
 
-    const { ok: switched, error: switchError } = await switchToEthereum();
-    if (switchError) {
-      msg.textContent = switchError;
-      paymentEthereumBtn.disabled = false;
-      return;
-    }
-
-    connectedAccount = account;
-    paymentEthereumBtn.textContent = `✓ ${account.slice(0, 6)}...${account.slice(-4)}`;
-    paymentEthereumBtn.disabled = true;
-    msg.textContent = '';
-
-    // Permitir pago cuando se envía el formulario
-    form.addEventListener('submit', async (submitEvent) => {
-      submitEvent.preventDefault();
-      await handleEthereumPayment(form, product, qtyInput, msg, connectedAccount);
-    });
+    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn);
   });
 }
 
-async function handleEthereumPayment(form, product, qtyInput, msg, account) {
+async function handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn) {
   const formData = Object.fromEntries(new FormData(form).entries());
-  const qty = Math.max(1, Number(qtyInput.value) || 1);
-  const total = product.price * qty;
+  const { ok: datosOk, errors } = validateCheckoutForm(formData);
+  if (!datosOk) {
+    msg.textContent = Object.values(errors)[0];
+    return;
+  }
 
+  const qty = Math.max(1, Number(qtyInput.value) || 1);
+  const usdc = copToUsdc(product.price * qty);
+
+  cryptoBtn.disabled = true;
   msg.textContent = 'Creando orden...';
 
   try {
@@ -126,6 +144,7 @@ async function handleEthereumPayment(form, product, qtyInput, msg, account) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        paymentMethod: 'ethereum',
         items: [{ productId: product.id, qty }],
         customer: {
           nombre: formData.nombre,
@@ -143,39 +162,36 @@ async function handleEthereumPayment(form, product, qtyInput, msg, account) {
     });
 
     if (!orderResponse.ok) {
-      const error = await orderResponse.json();
-      msg.textContent = `Error: ${error.message || 'No se pudo crear la orden'}`;
+      const error = await orderResponse.json().catch(() => ({}));
+      msg.textContent = `No pudimos crear la orden: ${error.message || orderResponse.status}`;
+      cryptoBtn.disabled = false;
       return;
     }
 
     const { orderId } = await orderResponse.json();
-    msg.textContent = 'Enviando pago en USDC...';
+    msg.textContent = `Confirma el pago de ${usdc} USDC en tu wallet...`;
 
-    const { txHash, error: txError } = await sendUSDCPayment(
-      COMPANY_WALLET,
-      total,
-      orderId,
-    );
-
+    const { txHash, error: txError } = await sendUSDCPayment(COMPANY_WALLET, usdc, orderId);
     if (txError) {
-      msg.textContent = `Error: ${txError}`;
+      msg.textContent = txError;
+      cryptoBtn.disabled = false;
       return;
     }
 
-    msg.textContent = 'Verificando pago... (puede tomar 1-2 minutos)';
+    msg.textContent = 'Pago enviado. Verificando en la red (1-2 minutos)...';
 
-    const { ok, error: verifyError } = await verifyEthereumPayment(txHash, orderId);
+    const { error: verifyError } = await verifyEthereumPayment(txHash, orderId);
     if (verifyError) {
-      msg.textContent = `Error en verificación: ${verifyError}`;
+      // La transaccion ya salio: el cliente no debe reintentar y pagar dos veces.
+      msg.textContent = `Tu pago se envio (${txHash.slice(0, 10)}...) pero no pudimos confirmarlo automaticamente. Escribenos con ese codigo.`;
       return;
     }
 
-    msg.textContent = '✓ ¡Pago confirmado! Redirigiendo...';
-    setTimeout(() => {
-      window.location.href = `/tienda/confirmacion.html?orderId=${orderId}`;
-    }, 2000);
+    msg.textContent = 'Pago confirmado. Redirigiendo...';
+    window.location.href = `/tienda/gracias.html?id=${orderId}`;
   } catch (err) {
     console.error('[ethereum-payment] error:', err);
     msg.textContent = `Error: ${err.message}`;
+    cryptoBtn.disabled = false;
   }
 }

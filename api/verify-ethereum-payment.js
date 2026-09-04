@@ -1,12 +1,12 @@
 import { ethers } from 'ethers';
-import { supabaseAdmin } from './_lib/supabaseAdmin.js';
+import { getSupabaseAdmin } from './_lib/supabaseAdmin.js';
+import { copToUsdc, usdcToUnits, USDC_DECIMALS } from '../src/copToUsdc.js';
 
 // Configuración por red
 const ETHEREUM_NETWORK = process.env.ETHEREUM_NETWORK || 'sepolia';
 const ETHEREUM_RPC = process.env.ETHEREUM_RPC_URL;
 const COMPANY_WALLET = process.env.COMPANY_ETHEREUM_WALLET;
 const USDC_ADDRESS = process.env.USDC_ADDRESS;
-const USDC_DECIMALS = 6;
 
 const NETWORK_CONFIG = {
   sepolia: {
@@ -43,9 +43,17 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: 'Missing txHash or orderId' });
   }
 
-  const config = NETWORK_CONFIG[ETHEREUM_NETWORK];
+  const config = NETWORK_CONFIG[ETHEREUM_NETWORK] ?? NETWORK_CONFIG.sepolia;
   const usdc = USDC_ADDRESS || config.usdc;
   const rpc = ETHEREUM_RPC || config.rpc;
+
+  let supabaseAdmin;
+  try {
+    supabaseAdmin = getSupabaseAdmin();
+  } catch (err) {
+    console.error('[verify-ethereum] configuracion incompleta:', err);
+    return response.status(503).json({ error: 'CONFIG_MISSING', message: err.message });
+  }
 
   try {
     const provider = new ethers.JsonRpcProvider(rpc);
@@ -89,10 +97,9 @@ export default async function handler(request, response) {
       return response.status(400).json({ error: 'Payment not received to company wallet' });
     }
 
-    // Obtener la orden para verificar el monto
     const { data: order } = await supabaseAdmin
       .from('orders')
-      .select('total')
+      .select('total, status')
       .eq('id', orderId)
       .single();
 
@@ -100,27 +107,40 @@ export default async function handler(request, response) {
       return response.status(404).json({ error: 'Order not found' });
     }
 
-    // Convertir el monto de la orden a USDC (6 decimales)
-    const expectedAmount = BigInt(order.total * Math.pow(10, USDC_DECIMALS));
+    if (order.status === 'paid') {
+      return response.status(200).json({ ok: true, orderId, alreadyPaid: true });
+    }
+
+    // El total esta en COP y lo recibido en USDC: compararlos sin convertir daria
+    // por bueno cualquier pago, porque 3.000.000 COP se leerian como 3.000.000 USDC.
+    const expectedAmount = usdcToUnits(copToUsdc(order.total));
 
     if (amountReceived < expectedAmount) {
       return response.status(400).json({
-        error: `Insufficient payment. Expected ${order.total} USDC, got ${Number(amountReceived) / Math.pow(10, USDC_DECIMALS)} USDC`,
+        error: 'INSUFFICIENT_PAYMENT',
+        message: `Se esperaban ${copToUsdc(order.total)} USDC y llegaron ${Number(amountReceived) / 10 ** USDC_DECIMALS}`,
       });
     }
 
-    // Actualizar el estado de la orden a pagada
+    // payment_id lleva el hash: su indice unico impide saldar dos pedidos con la
+    // misma transaccion, asi que un choque aqui es un intento de reuso, no un error.
     const { error: updateError } = await supabaseAdmin
       .from('orders')
       .update({
-        payment_status: 'paid',
-        payment_method: 'ethereum',
-        transaction_hash: txHash,
+        status: 'paid',
+        payment_id: txHash,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('status', 'pending');
 
     if (updateError) {
+      if (updateError.code === '23505') {
+        return response.status(409).json({
+          error: 'TX_ALREADY_USED',
+          message: 'Esa transaccion ya salda otro pedido',
+        });
+      }
       console.error('Error updating order:', updateError);
       return response.status(500).json({ error: 'Failed to update order' });
     }
