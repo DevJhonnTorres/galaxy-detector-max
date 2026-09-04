@@ -143,6 +143,41 @@
     box-shadow:0 8px 22px -8px rgba(255,209,102,0.55);
   }
   .btn-gold:hover{box-shadow:0 12px 28px -6px rgba(255,209,102,0.7);}
+
+  /* Boton de cripto: borde de arcoiris en movimiento sobre fondo casi negro.
+     El arcoiris va en el marco y no en el relleno a proposito: de fondo, ningun color
+     de texto aguanta pasar por encima del amarillo y del azul a la vez. */
+  .btn-cripto{
+    justify-content:center;
+    color:var(--paper);
+    text-shadow:0 0 10px rgba(255,255,255,.4);
+    border:2px solid transparent;
+    /* Dos capas: el relleno oscuro recortado al interior y el arcoiris recortado al
+       borde. Sin trucos de z-index, que aqui acabarian tapados por el fondo del
+       formulario o pintados sobre el propio relleno. */
+    background:
+      linear-gradient(#0b0b12,#0b0b12) padding-box,
+      linear-gradient(90deg,
+        #ff2d55,#ff9500,#ffd60a,#32d74b,#0aefff,#5e5ce6,#bf5af2,#ff2d55) border-box;
+    background-size:auto, 300% 100%;
+    animation:cripto-arcoiris 4s linear infinite;
+    box-shadow:0 0 18px -4px rgba(10,239,255,.45), 0 0 30px -10px rgba(191,90,242,.4);
+  }
+  .btn-cripto:hover{
+    box-shadow:0 0 24px -2px rgba(10,239,255,.65), 0 0 40px -8px rgba(191,90,242,.55);
+  }
+  .btn-cripto:disabled{cursor:default;opacity:.75;}
+
+  @keyframes cripto-arcoiris{
+    from{background-position:0 0, 0% 50%;}
+    to{background-position:0 0, 300% 50%;}
+  }
+
+  /* Un marco que corre sin parar marea a quien pidio menos movimiento: se queda
+     quieto, con el mismo arcoiris. */
+  @media(prefers-reduced-motion:reduce){
+    .btn-cripto{animation:none;}
+  }
   .btn-outline{
     background:transparent;border:1px solid rgba(255,255,255,0.25);color:var(--paper);
   }
