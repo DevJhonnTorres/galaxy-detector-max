@@ -87,16 +87,24 @@ function setupPaymentMethods(form, product, qtyInput) {
   const msg = form.querySelector('.checkout-msg');
   if (!cryptoBtn) return;
 
-  const selector = document.getElementById('monedaCripto');
+  const chips = document.getElementById('monedaChips');
   const cajaMoneda = document.getElementById('cryptoMoneda');
   let connectedAccount = null;
 
-  for (const moneda of monedasDisponibles()) {
-    const opcion = document.createElement('option');
-    opcion.value = moneda.simbolo;
-    opcion.textContent = `${moneda.simbolo} — ${moneda.nombre}`;
-    selector?.append(opcion);
-  }
+  // Chips y no un <select>: el desplegable nativo lo pinta el sistema operativo con
+  // sus propios colores, y sobre este fondo oscuro las opciones quedaban ilegibles.
+  monedasDisponibles().forEach((moneda, indice) => {
+    const etiqueta = document.createElement('label');
+    etiqueta.className = 'moneda-chip';
+    etiqueta.innerHTML = `
+      <input type="radio" name="monedaCripto" value="${moneda.simbolo}"${indice === 0 ? ' checked' : ''}>
+      <span class="moneda-chip-simbolo">${moneda.simbolo}</span>
+      <span class="moneda-chip-nombre">${moneda.nombre}</span>`;
+    chips?.append(etiqueta);
+  });
+
+  const monedaElegida = () =>
+    chips?.querySelector('input[name="monedaCripto"]:checked')?.value || 'USDC';
 
   const totalCop = () => product.price * Math.max(1, Number(qtyInput.value) || 1);
 
@@ -110,7 +118,7 @@ function setupPaymentMethods(form, product, qtyInput) {
   // depende del mercado y lo fija el servidor al crear la orden: prometer una cifra
   // ahora seria ensenar una y cobrar otra.
   const textoBoton = () => {
-    const simbolo = selector?.value || 'USDC';
+    const simbolo = monedaElegida();
     const moneda = MONEDAS[simbolo];
     return moneda?.estable
       ? `Pagar ${copToUsdc(totalCop(), tasa)} ${simbolo}`
@@ -121,7 +129,7 @@ function setupPaymentMethods(form, product, qtyInput) {
     if (connectedAccount) cryptoBtn.textContent = textoBoton();
   };
   qtyInput.addEventListener('input', refrescar);
-  selector?.addEventListener('change', refrescar);
+  chips?.addEventListener('change', refrescar);
 
   // El boton cobra al segundo clic: conectar la wallet y firmar el pago son dos
   // permisos distintos en MetaMask, y juntarlos deja al cliente sin ver cuanto paga.
@@ -154,7 +162,7 @@ function setupPaymentMethods(form, product, qtyInput) {
       return;
     }
 
-    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, connectedAccount, selector?.value || 'USDC');
+    await handleEthereumPayment(form, product, qtyInput, msg, cryptoBtn, connectedAccount, monedaElegida());
   });
 }
 
