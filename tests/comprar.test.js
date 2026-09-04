@@ -24,9 +24,9 @@ describe('renderTotal', () => {
 describe('renderProductSummary', () => {
   it('muestra nombre, precio y stock', () => {
     const html = renderProductSummary({
-      name: 'Galaxy Detector Max', price: 300000, stock: 20, images: ['a.jpg'], description: 'Detector',
+      name: 'Galaxy Detector', price: 300000, stock: 20, images: ['a.jpg'], description: 'Detector',
     });
-    expect(html).toContain('Galaxy Detector Max');
+    expect(html).toContain('Galaxy Detector');
     expect(html).toContain('$300.000');
     expect(html).toContain('20 unidades disponibles');
     expect(html).toContain('a.jpg');

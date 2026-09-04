@@ -144,7 +144,7 @@ beforeEach(() => {
 describe('integracion create-order -> stripe-webhook', () => {
   it('crea un pedido de 2 productos y lo confirma descontando el stock de ambos', async () => {
     const { client, store } = createFakeSupabase([
-      { id: 'p1', name: 'Galaxy Detector Max', price: 2500000, stock: 5, active: true },
+      { id: 'p1', name: 'Galaxy Detector', price: 2500000, stock: 5, active: true },
       { id: 'p2', name: 'Bobina extra', price: 300000, stock: 3, active: true },
     ]);
     mockGetSupabaseAdmin.mockReturnValue(client);

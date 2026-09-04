@@ -31,7 +31,7 @@ export default async function handler(req, res) {
 
   const pedidoFalso = {
     orderId: '00000000-0000-0000-0000-0000deadbeef',
-    items: [{ name: 'PRUEBA — Galaxy Detector Max', price: 300000, qty: 1 }],
+    items: [{ name: 'PRUEBA — Galaxy Detector', price: 300000, qty: 1 }],
     customer: { nombre: 'Prueba de diagnostico', telefono: '3178630954', correo: notifyTo },
     shipping: { direccion: 'Calle de prueba 123', ciudad: 'Ibague', departamento: 'Tolima', pais: 'Colombia' },
     total: 300000,
