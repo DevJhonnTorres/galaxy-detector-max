@@ -1,6 +1,7 @@
 import { supabase } from './supabase-client.js';
 import { mountOrdersPage } from './adminOrders.js';
 import { mountProductsPage } from './adminProducts.js';
+import { mountAjustesPage } from './adminAjustes.js';
 
 // El panel entero vive en una sola URL: login, resumen, pedidos y productos. Cambiar
 // de pestaña no recarga ni vuelve a consultar la base, y el ingreso deja de ser una
@@ -60,6 +61,8 @@ export async function mountAdminPanel() {
     document.getElementById('productsTable'),
     document.getElementById('productForm'),
   );
+
+  mountAjustesPage();
 }
 
 async function pintarContadores() {

@@ -1,5 +1,6 @@
 import { MONEDAS } from '../../src/monedasCripto.js';
-import { copToUsdc } from '../../src/copToUsdc.js';
+import { copToUsdc, COP_PER_USD } from '../../src/copToUsdc.js';
+import { tasaCopPorUsd } from './configuracion.js';
 
 const API_PRECIOS = 'https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd';
 const CACHE_MS = 60_000;
@@ -46,7 +47,10 @@ export async function importeACobrar(totalCop, simbolo, opciones = {}) {
   const moneda = MONEDAS[simbolo];
   if (!moneda) return { error: `Moneda no soportada: ${simbolo}` };
 
-  const usd = copToUsdc(totalCop);
+  // La tasa sale del panel, no del codigo: cambiarla ahi tiene que cambiar lo que se
+  // cobra desde la venta siguiente, sin tocar ni desplegar nada.
+  const tasa = opciones.supabase ? await tasaCopPorUsd(opciones.supabase) : COP_PER_USD;
+  const usd = copToUsdc(totalCop, tasa);
 
   if (moneda.estable) {
     return { cantidad: usd, moneda };

@@ -9,8 +9,9 @@ import {
   esperarConfirmacion,
   signTestPayment,
 } from './walletConnect.js';
-import { copToUsdc } from './copToUsdc.js';
+import { copToUsdc, COP_PER_USD } from './copToUsdc.js';
 import { MONEDAS, monedasDisponibles } from './monedasCripto.js';
+import { leerTasa } from './adminAjustes.js';
 
 const COMPANY_WALLET = '0x25C78aB3c1B399958C2709f72B3DE9E10f15739b';
 
@@ -99,6 +100,12 @@ function setupPaymentMethods(form, product, qtyInput) {
 
   const totalCop = () => product.price * Math.max(1, Number(qtyInput.value) || 1);
 
+  // Solo para enseñar la cifra: el importe que se cobra lo vuelve a calcular el
+  // servidor con su propia lectura, asi que trastear esto en el navegador no abarata
+  // nada.
+  let tasa = COP_PER_USD;
+  leerTasa().then((valor) => { tasa = valor; refrescar(); });
+
   // Con una stablecoin el importe se sabe aqui mismo (vale un dolar), pero el de ETH
   // depende del mercado y lo fija el servidor al crear la orden: prometer una cifra
   // ahora seria ensenar una y cobrar otra.
@@ -106,7 +113,7 @@ function setupPaymentMethods(form, product, qtyInput) {
     const simbolo = selector?.value || 'USDC';
     const moneda = MONEDAS[simbolo];
     return moneda?.estable
-      ? `Pagar ${copToUsdc(totalCop())} ${simbolo}`
+      ? `Pagar ${copToUsdc(totalCop(), tasa)} ${simbolo}`
       : `Pagar en ${simbolo}`;
   };
 

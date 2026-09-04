@@ -58,6 +58,7 @@
       <button type="button" class="tab" role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
       <button type="button" class="tab" role="tab" data-tab="pedidos" aria-selected="false">Pedidos</button>
       <button type="button" class="tab" role="tab" data-tab="productos" aria-selected="false">Productos</button>
+      <button type="button" class="tab" role="tab" data-tab="ajustes" aria-selected="false">Ajustes</button>
     </div>
 
     <!-- ---------- Resumen ---------- -->
@@ -147,6 +148,24 @@
             </table>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ---------- Ajustes ---------- -->
+    <div class="tab-panel" data-panel="ajustes" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Cambio de moneda</h2></div>
+        <form id="tasaForm" class="admin-form">
+          <label for="tasaCop">Pesos por dólar (COP/USD)</label>
+          <input type="number" id="tasaCop" name="tasaCop" min="100" max="100000" step="1" required>
+          <p class="ajuste-nota">
+            Decide cuánto cripto se cobra por un precio en pesos. Con el detector a
+            <strong id="ajustePrecio">—</strong>, hoy se cobrarían <strong id="ajusteUsd">—</strong>.
+            Una tasa más alta cobra <em>menos</em> dólares por el mismo producto.
+          </p>
+          <button type="submit" class="btn btn-gold">Guardar cambio</button>
+          <p class="ajuste-msg" id="tasaMsg"></p>
+        </form>
       </div>
     </div>
   </div>

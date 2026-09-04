@@ -8,11 +8,12 @@ beforeEach(() => {
 });
 
 describe('importeACobrar', () => {
-  it('cobra una stablecoin al cambio fijo, sin consultar el mercado', async () => {
+  it('cobra una stablecoin al cambio guardado, sin consultar el mercado', async () => {
     const fetchImpl = vi.fn();
     const { cantidad } = await importeACobrar(3_000_000, 'USDC', { fetchImpl });
 
-    expect(cantidad).toBe(750);
+    // 3.000.000 COP a 3.000 por dolar -> 1.000 USDC
+    expect(cantidad).toBe(1000);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -20,8 +21,20 @@ describe('importeACobrar', () => {
     const fetchImpl = vi.fn().mockResolvedValue(respuesta(3000));
     const { cantidad } = await importeACobrar(3_000_000, 'ETH', { fetchImpl });
 
-    // 3.000.000 COP -> 750 USD -> 0,25 ETH a 3000 USD
-    expect(cantidad).toBeCloseTo(0.25, 6);
+    // 3.000.000 COP -> 1.000 USD -> 0,3333 ETH a 3000 USD
+    expect(cantidad).toBeCloseTo(0.333334, 5);
+  });
+
+  it('usa la tasa que el admin guardo, no la del codigo', async () => {
+    const supabase = {
+      from: () => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { value: '4000' } }) }) }),
+      }),
+    };
+    const { cantidad } = await importeACobrar(3_000_000, 'USDC', { supabase });
+
+    // A 4.000 por dolar son 750 USD, no los 1.000 que darian los 3.000 por defecto.
+    expect(cantidad).toBe(750);
   });
 
   it('el precio de ETH cambia el importe: por eso no puede estar fijo', async () => {

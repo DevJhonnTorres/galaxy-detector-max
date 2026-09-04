@@ -112,7 +112,7 @@ export default async function handler(req, res) {
     // El importe lo fija el servidor y queda grabado en la orden. Si lo calculara el
     // navegador, bastaria con declarar un precio inventado de ETH para pagar centavos:
     // la verificacion compara contra este numero, no contra lo que diga el cliente.
-    const { cantidad, moneda, error: precioError } = await importeACobrar(priced.total, currency);
+    const { cantidad, moneda, error: precioError } = await importeACobrar(priced.total, currency, { supabase });
 
     if (precioError) {
       await supabase
