@@ -123,7 +123,7 @@
         </div>
 
         <div id="ethereumPayment" class="payment-details">
-          <p class="buy-pay-note">Necesitas MetaMask u otra wallet de Ethereum. Pagarás con USDC en Ethereum Mainnet.</p>
+          <p class="buy-pay-note" id="ethereumNote">Necesitas MetaMask u otra wallet de Ethereum. Pagarás con USDC en Ethereum.</p>
           <div class="buy-pay">
             <button type="button" id="connectWallet" class="btn btn-gold">Conectar wallet</button>
           </div>
@@ -154,6 +154,13 @@
 
 <script type="module">
   import { mountBuy } from '../src/comprar.js';
+
+  // Mostrar advertencia si estamos en testnet
+  const isTestnet = typeof process !== 'undefined' && process.env.ETHEREUM_NETWORK === 'sepolia';
+  const ethereumNote = document.getElementById('ethereumNote');
+  if (isTestnet || window.location.hostname.includes('localhost')) {
+    ethereumNote.innerHTML = '⚠️ <strong>TESTNET</strong>: Esta es la red de pruebas. Usa USDC de Sepolia (gratis en faucets).';
+  }
 
   mountBuy({
     summaryEl: document.getElementById('resumenProducto'),

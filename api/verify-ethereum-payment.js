@@ -1,10 +1,25 @@
 import { ethers } from 'ethers';
 import { supabaseAdmin } from './_lib/supabaseAdmin.js';
 
-const ETHEREUM_RPC = process.env.ETHEREUM_RPC_URL || 'https://eth.llamarpc.com';
+// Configuración por red
+const ETHEREUM_NETWORK = process.env.ETHEREUM_NETWORK || 'sepolia';
+const ETHEREUM_RPC = process.env.ETHEREUM_RPC_URL;
 const COMPANY_WALLET = process.env.COMPANY_ETHEREUM_WALLET;
-const USDC_ADDRESS = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const USDC_ADDRESS = process.env.USDC_ADDRESS;
 const USDC_DECIMALS = 6;
+
+const NETWORK_CONFIG = {
+  sepolia: {
+    name: 'Sepolia Testnet',
+    usdc: '0x1c7D4B196Cb0C6f48759ceD837DFC6D7d57AC20C',
+    rpc: process.env.ETHEREUM_RPC_URL || 'https://rpc.sepolia.org',
+  },
+  mainnet: {
+    name: 'Ethereum Mainnet',
+    usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+    rpc: process.env.ETHEREUM_RPC_URL || 'https://eth.llamarpc.com',
+  },
+};
 
 const USDC_ABI = [
   'event Transfer(address indexed from, address indexed to, uint256 value)',
@@ -15,8 +30,11 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'Method not allowed' });
   }
 
-  if (!COMPANY_WALLET) {
-    return response.status(500).json({ error: 'Company wallet not configured' });
+  if (!COMPANY_WALLET || !ETHEREUM_RPC) {
+    return response.status(500).json({
+      error: 'Ethereum configuration missing',
+      details: 'Set ETHEREUM_RPC_URL and COMPANY_ETHEREUM_WALLET in .env',
+    });
   }
 
   const { txHash, orderId } = request.body;
@@ -25,8 +43,12 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: 'Missing txHash or orderId' });
   }
 
+  const config = NETWORK_CONFIG[ETHEREUM_NETWORK];
+  const usdc = USDC_ADDRESS || config.usdc;
+  const rpc = ETHEREUM_RPC || config.rpc;
+
   try {
-    const provider = new ethers.JsonRpcProvider(ETHEREUM_RPC);
+    const provider = new ethers.JsonRpcProvider(rpc);
     const receipt = await provider.getTransactionReceipt(txHash);
 
     if (!receipt) {
@@ -38,7 +60,7 @@ export default async function handler(request, response) {
     }
 
     // Verificar que la transacción va al contrato USDC
-    if (receipt.to?.toLowerCase() !== USDC_ADDRESS.toLowerCase()) {
+    if (receipt.to?.toLowerCase() !== usdc.toLowerCase()) {
       return response.status(400).json({ error: 'Invalid transaction target' });
     }
 

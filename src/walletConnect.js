@@ -1,5 +1,8 @@
-const ETHEREUM_MAINNET = '0x1';
-const USDC_ADDRESS = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+// Cambiar a '0xaa36a7' para Sepolia testnet, '0x1' para mainnet
+const ETHEREUM_NETWORK = '0xaa36a7'; // Sepolia
+const SEPOLIA_USDC = '0x1c7D4B196Cb0C6f48759ceD837DFC6D7d57AC20C';
+const MAINNET_USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const USDC_ADDRESS = SEPOLIA_USDC; // Cambiar a MAINNET_USDC en producción
 const USDC_DECIMALS = 6;
 
 export async function initializeWalletConnect() {
@@ -21,14 +24,38 @@ export async function switchToEthereum() {
   try {
     await window.ethereum.request({
       method: 'wallet_switchEthereumChain',
-      params: [{ chainId: ETHEREUM_MAINNET }],
+      params: [{ chainId: ETHEREUM_NETWORK }],
     });
     return { ok: true };
   } catch (err) {
     if (err.code === 4902) {
-      return { error: 'Ethereum mainnet no está en tu wallet' };
+      // Red no está en MetaMask, intentar agregarla (Sepolia)
+      if (ETHEREUM_NETWORK === '0xaa36a7') {
+        return await addSepoliaNetwork();
+      }
+      return { error: 'Ethereum no está en tu wallet' };
     }
     return { error: 'No se pudo cambiar de red' };
+  }
+}
+
+async function addSepoliaNetwork() {
+  try {
+    await window.ethereum.request({
+      method: 'wallet_addEthereumChain',
+      params: [
+        {
+          chainId: '0xaa36a7',
+          chainName: 'Sepolia Testnet',
+          nativeCurrency: { name: 'Sepolia ETH', symbol: 'ETH', decimals: 18 },
+          rpcUrls: ['https://rpc.sepolia.org'],
+          blockExplorerUrls: ['https://sepolia.etherscan.io'],
+        },
+      ],
+    });
+    return { ok: true };
+  } catch (err) {
+    return { error: 'No se pudo agregar Sepolia a MetaMask' };
   }
 }
 
