@@ -103,15 +103,11 @@
           </div>
         </div>
 
-        <h2 class="buy-pay-title">Método de pago</h2>
-
+        <h2 class="buy-pay-title">Pago</h2>
         <div class="buy-pay">
-          <button type="submit" class="btn btn-gold" id="paymentStripe">Tarjeta de crédito</button>
-          <button type="button" class="btn btn-gold" id="paymentEthereum">Ethereum (USDC)</button>
+          <button type="submit" class="btn btn-gold" id="paymentStripe">Ir a pagar</button>
+          <button type="button" class="btn btn-gold" id="paymentEthereum">Cripto</button>
         </div>
-
-        <p class="buy-pay-note" id="paymentNote">Pago seguro con tarjeta a través de Stripe. No guardamos los datos de tu tarjeta.</p>
-
         <p class="checkout-msg"></p>
       </form>
     </div>
@@ -130,13 +126,6 @@
 
 <script type="module">
   import { mountBuy } from '../src/comprar.js';
-
-  // Mostrar advertencia si estamos en testnet
-  const isTestnet = typeof process !== 'undefined' && process.env.ETHEREUM_NETWORK === 'sepolia';
-  const ethereumNote = document.getElementById('ethereumNote');
-  if (isTestnet || window.location.hostname.includes('localhost')) {
-    ethereumNote.innerHTML = '⚠️ <strong>TESTNET</strong>: Esta es la red de pruebas. Usa USDC de Sepolia (gratis en faucets).';
-  }
 
   mountBuy({
     summaryEl: document.getElementById('resumenProducto'),
